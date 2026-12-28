@@ -272,12 +272,17 @@ function spawnDestination(delivery, players, time) {
   // Normal play always cruises. At the combined route/cruise closing speed,
   // this places the shop about twelve seconds away while still letting boost
   // produce an earlier, earned arrival.
-  const routeDistance = courseProgress(pilot, time) + (FLIGHT_SPEED + 25) * 12;
+  let routeDistance = courseProgress(pilot, time) + (FLIGHT_SPEED + 25) * 12;
+  // The stop spans the whole route, so it waits for a stretch without towers.
+  for (let i = 0; i < 24; i++, routeDistance += 4) {
+    const z = routePosition(routeDistance, time);
+    if (cityObstacles(time, [{ z: z + 40 }], delivery.world).every(o => Math.abs(o.z - z) > (o.depth ?? 0) / 2 + 9)) break;
+  }
   delivery.destination = {
     id: 'mail-destination',
     shop: 'nightjar-radio',
-    x: clamp(pilot.x * .25, -4, 4),
-    y: clamp((pilot.y ?? 0) * .35 + 3, 3, 10),
+    x: 0,
+    y: 9,
     z: routePosition(routeDistance, time),
     r: 12,
     routeDistance,

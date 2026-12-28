@@ -151,7 +151,8 @@
     if (settings.ships?.[host ? 0 : 1]) ship = settings.ships[host ? 0 : 1];
     if (settings.world) world = settings.world;
     releaseFlightControls();
-    engine.start({ host, solo, network, settings }); tryPlayMusic(); tilt?.calibrate(); if (document.hidden) togglePause(true);
+    const travels = settings.world && settings.world !== engine.world.worldId; if (travels) veil = true;
+    engine.start({ host, solo, network, settings }); if (travels) { hold(); void readyToFly().then(() => { veil = false; }); } tryPlayMusic(); tilt?.calibrate(); if (document.hidden) togglePause(true);
   }
   async function connect(create) {
     if (busy || !ready) return;
@@ -280,7 +281,7 @@
 
 <svelte:head><title>Neon Wing</title><meta name="description" content="Fly a courier ship through painted cities above the clouds. Pick a ship, pick a world, and bring the night mail home, alone or with a friend." /><meta name="theme-color" content="#1d1b45" /></svelte:head>
 
-<div class="game-canvas" class:veiled={veil && !playing} bind:this={canvas}></div>
+<div class="game-canvas" class:veiled={veil} bind:this={canvas}></div>
 <div class:in-game={playing} class="shell">
   {#if !playing}
     <header>

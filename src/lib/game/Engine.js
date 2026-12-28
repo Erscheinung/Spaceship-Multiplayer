@@ -29,7 +29,7 @@ export class Engine {
     this.mode = 'attract'; this.localId = 0; this.paused = false; this.destroyed = false; this.accumulator = 0; this.snapshotClock = 0; this.hudClock = 0; this.attractTime = 0;
     this.statsClock = 0; this.statsFrames = 0; this.networkStats = null; this.remoteSnapshots = []; this.remotePresentationTime = 0; this.latestSnapshotArrival = 0; this.latestSnapshotTime = 0; this.presentationOffset = { x: 0, y: 0, z: 0 };
     this.free = new Map(); this.projectiles = createProjectiles(this.world.scene); this.ships = []; this.applyFleet(this.settings);
-    this.deliveryVisuals = createDeliveryVisuals(this.world.scene);
+    this.deliveryVisuals = createDeliveryVisuals(this.world.scene, { quality: this.world.quality });
     this.keydown = e => {
       if (this.mode === 'attract' || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)) return;
       if (e.code === 'Escape' && !e.repeat) { e.preventDefault(); this.onPause(); return; }
@@ -63,8 +63,17 @@ export class Engine {
     this.lastHudTime = null; this.previousPlayers = null; this.snapshotClock = 0; this.hudClock = 0; this.remoteInputTime = performance.now();
     this.predictedPlayer = null; this.predictionSteps = []; this.remoteSnapshots = []; this.remotePresentationTime = 0; this.latestSnapshotArrival = 0; this.latestSnapshotTime = 0; this.presentationOffset = { x: 0, y: 0, z: 0 }; this.statsClock = 0; this.statsFrames = 0;
     this.inputTimer = setInterval(() => { if (this.mode === 'client') this.network?.send({ type: 'input', input: this.paused ? { x: 0, z: 0 } : this.input() }); }, 1000 / 30);
-    this.last = performance.now();
-    this.raf = requestAnimationFrame(this.frame);
+    this.launch();
+  }
+  // A replay or a host's choice can land in a world that is not warm yet. The
+  // flight clock waits for it, so nothing compiles while a pilot is steering.
+  launch() {
+    const waiting = this.ready; this.holding = true;
+    void waiting.then(() => {
+      if (this.destroyed || this.ready !== waiting || !this.holding) return;
+      this.holding = false; if (this.paused) return;
+      cancelAnimationFrame(this.raf); this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
+    });
   }
   input() { const turbo = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.actions.boost; return { x: Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft')) + this.touch.x, z: Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp')) + this.touch.z, boost:turbo, turbo, cruise:true, lift:this.keys.has('Space') || this.actions.lift, ability: performance.now() < this.abilityUntil }; }
   // The local pilot's ships stay built, so a swipe only shows and hides them.
@@ -93,7 +102,7 @@ export class Engine {
     for (const type of SHIP_IDS) if (!this.hangarShips.has(type)) this.shipFor(0, type, Object.hasOwn(SHIP_COLORS, this.paints[type]) ? this.paints[type] : SHIPS[type].accent);
     const fleet = [...this.hangarShips.values()].map(ship => ship.group);
     const samples = [this.pooled('r', 'orb', () => makeRock(1)), this.pooled('p', 'rate', () => makePickup('rate')), this.pooled('p', 'spread', () => makePickup('spread')), this.pooled('e', 'burst', () => makeImpactBurst(COLORS.cyan))];
-    return this.world.warm([...samples, ...fleet]).then(() => samples.forEach((o, i) => this.recycle(['r:orb', 'p:rate', 'p:spread', 'e:burst'][i], o))).catch(() => {});
+    return this.world.warm([...samples, ...fleet, this.deliveryVisuals.root, ...this.deliveryVisuals.samples()]).then(() => samples.forEach((o, i) => this.recycle(['r:orb', 'p:rate', 'p:spread', 'e:burst'][i], o))).catch(() => {});
   }
   // Hangar carousel: slide the chosen ship in from the swipe direction.
   preview(settings, direction = 1) {
@@ -121,8 +130,8 @@ export class Engine {
   // Back to the hangar without rebuilding the renderer or its world.
   attract(settings = this.settings) {
     cancelAnimationFrame(this.raf); clearInterval(this.inputTimer);
-    this.mode = 'attract'; this.network = null; this.sim = null; this.state = null; this.paused = false; this.localId = 0; this.previousPlayers = null; this.predictedPlayer = null; this.keys.clear();
-    this.releaseAll(); this.projectiles.begin(); this.projectiles.end(); this.deliveryVisuals.update({ delivery: null, players: [], time: 0, dt: 0 });
+    this.mode = 'attract'; this.holding = false; this.network = null; this.sim = null; this.state = null; this.paused = false; this.localId = 0; this.previousPlayers = null; this.predictedPlayer = null; this.keys.clear();
+    this.releaseAll(); this.projectiles.begin(); this.projectiles.end(); this.deliveryVisuals.update({ delivery: null, players: [], stop: this.world.stop });
     this.attractTime = 0; this.hangar.entry = 1; this.preview(settings); this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
   }
   receiveInput(input) { this.sim?.setInput(1, input); this.remoteInputTime = performance.now(); }
@@ -171,7 +180,7 @@ export class Engine {
     this.paused = paused; this.keys.clear(); this.touch = { x: 0, z: 0 }; this.actions = { boost:false, lift:false }; this.accumulator = 0;
     this.sim?.setInput(0, { x: 0, z: 0 }); this.sim?.setInput(1, { x: 0, z: 0 });
     if (paused) cancelAnimationFrame(this.raf);
-    else { this.last = performance.now(); this.raf = requestAnimationFrame(this.frame); }
+    else if (!this.holding) { this.last = performance.now(); this.raf = requestAnimationFrame(this.frame); }
   }
   frame(now) {
     if (this.paused || this.destroyed) return;
@@ -302,7 +311,7 @@ export class Engine {
       const spec = shipSpec(p);
       model.update({ time, dt, x: p.x, vx: p.vx ?? 0, vy: p.vy ?? 0, boost: p.boost ?? 0, surge: Math.max(0, ((p.boost ?? 0) - 25) / (spec.boost - 25)), ability: p.ability ?? 0, abilityDir: p.abilityDir ?? 0, abilityTime: p.ability > 0 ? spec.duration - p.ability : 0, duration: spec.duration, charge: p.charge ?? 1, invulnerable: p.invulnerable > 0, night });
     });
-    this.deliveryVisuals.update({ delivery: this.state?.delivery ?? null, players: presentedPlayers, time, dt });
+    this.deliveryVisuals.update({ delivery: this.state?.delivery ?? null, players: presentedPlayers, time, dt, night, stop: this.world.stop });
 
     const alive = this.alive ??= new Set(); alive.clear();
     const place = (object, x, y, z) => { const point = worldPosition(x, y, z, time); object.position.set(point.x, point.y, point.z); orient(object, z); };

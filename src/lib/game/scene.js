@@ -47,10 +47,10 @@ export function createScene(container, { clock, quality = detectQuality(), world
 
   // Exactly one world is alive. Its obstacle landmarks are built once per
   // type; later copies are clones that share geometry, material and textures.
-  let current = null, currentId = null, prototypes = new Map(), idle = new Map();
+  let current = null, currentId = null, stop = null, prototypes = new Map(), idle = new Map();
   function clearWorld() {
     if (!current) return;
-    current.dispose(); for (const list of idle.values()) for (const o of list) o.removeFromParent();
+    stop?.group.removeFromParent(); stop = null; current.dispose(); for (const list of idle.values()) for (const o of list) o.removeFromParent();
     prototypes.forEach(o => disposeObject(o)); prototypes = new Map(); idle = new Map(); current = null;
   }
   function setWorld(id) {
@@ -59,6 +59,7 @@ export function createScene(container, { clock, quality = detectQuality(), world
     current = WORLD_MODULES[id]({ scene, renderer, camera, quality });
     atmosphere.setPalette(current.sky);
     for (const piece of OBSTACLE_TYPES[id]) prototypes.set(piece.type, current.obstacle(piece));
+    stop = current.stop?.() ?? null; if (stop) { stop.group.visible = false; scene.add(stop.group); }
     initialized = false;
     return current;
   }
@@ -74,7 +75,7 @@ export function createScene(container, { clock, quality = detectQuality(), world
     if (id !== currentId) return;
     const stage = new THREE.Group(), hidden = [];
     for (const o of prototypes.values()) stage.add(o);
-    for (const o of extra) { if (!o.visible) { o.visible = true; hidden.push(o); } if (!o.parent) stage.add(o); }
+    for (const o of [...extra, ...(stop ? [stop.group] : [])]) { if (!o.visible) { o.visible = true; hidden.push(o); } if (!o.parent) stage.add(o); }
     stage.position.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)); scene.add(stage);
     const culled = []; scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
     try { await renderer.compileAsync(scene, camera); if (id === currentId) { const target = new THREE.WebGLRenderTarget(16, 16); renderer.setRenderTarget(target); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); renderer.setRenderTarget(null); target.dispose(); } }
@@ -90,6 +91,7 @@ export function createScene(container, { clock, quality = detectQuality(), world
   setWorld(world);
   return {
     scene, renderer, camera, quality, setWorld, warm, acquireObstacle, releaseObstacle, governor,
+    get stop() { return stop; },
     get worldId() { return currentId; }, get lighting() { return atmosphere.lighting; },
     setSkyPreset: atmosphere.setSkyPreset, resetCamera() { initialized = false; },
     render(time, player = { x: 0, z: 7 }, dt = 1 / 60, brutal = false, hangar = null) {

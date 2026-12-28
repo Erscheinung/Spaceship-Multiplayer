@@ -8,7 +8,9 @@ const base = arg('url', 'http://127.0.0.1:5199'), world = arg('world', 'postland
 export const SHOTS = {
   hero: { d: 118, hour: 11 }, turn: { d: 455, hour: 11, x: -4, vx: -10, boost: 56 }, gold: { d: 700, hour: 17.4, y: 5 }, night: { d: 118, hour: 23 }, nightturn: { d: 1010, hour: 23, x: 4, vx: 9, boost: 56 },
   portrait: { d: 118, hour: 11, w: 402, h: 874 }, portraitnight: { d: 700, hour: 23, w: 402, h: 874 }, high: { d: 1290, hour: 12, y: 18 }, landscape: { d: 910, hour: 9, w: 844, h: 390 },
-  close: { d: 118, hour: 11, zoom: true }, closenight: { d: 118, hour: 23, zoom: true }, ability: { d: 118, hour: 11, ability: .5 }
+  close: { d: 118, hour: 11, zoom: true }, closenight: { d: 118, hour: 23, zoom: true }, ability: { d: 118, hour: 11, ability: .5 },
+  stop: { d: 60, hour: 11, stop: 0 }, stoplit: { d: 60, hour: 11, stop: 1, district: 1 }, stopnight: { d: 60, hour: 23, stop: 1, district: 2 }, stopportrait: { d: 60, hour: 17.4, stop: 0, w: 402, h: 874 },
+  cast: { d: 60, hour: 11, cast: 0, y: 6 }, castnight: { d: 60, hour: 23, cast: 0, y: 6 }, castdone: { d: 60, hour: 11, cast: 1, y: 6 }
 };
 const names = arg('shots', Object.keys(SHOTS).join(',')).split(',');
 mkdirSync(out, { recursive: true });
@@ -31,7 +33,11 @@ const shoot = async name => {
     if (!s.zoom) {
       e.mode = 'host'; const z = t * FLIGHT_SPEED - s.d; const p = { id: 0, active: true, ship, x: s.x ?? 0, y: s.y ?? 1.5, z, vx: s.vx ?? 0, vy: 0, boost: s.boost ?? 25, travel: 0, hp: 5, rate: 0, spread: 0, invulnerable: 0, charge: 1, ability: s.ability ?? 0, abilityDir: 1 };
       e.settings = { world, ships: [ship, 'kestrel'] };
-      e.state = { time: t, settings: e.settings, players: [p, { ...p, id: 1, active: false }], rocks: [], pickups: [], effects: [], bullets: [], delivery: null, obstacles: cityObstacles(t, [p], world) }; e.previousPlayers = null; e.accumulator = 1 / 60;
+      e.state = { time: t, settings: e.settings, players: [p, { ...p, id: 1, active: false }], rocks: [], pickups: [], effects: [], bullets: [], delivery: null, obstacles: cityObstacles(t, [p], world) }; if (s.stop !== undefined) e.state.delivery = { endless: true, district: s.district ?? 0, restored: s.stop > 0, targets: [], releases: [], destination: { id: 'd', z: z - 48, routeDistance: s.d + 48, deliveredAt: s.stop ? t - 3 : null } };
+      if (s.cast !== undefined) { e.state.obstacles = []; e.state.delivery = { endless: true, district: 0, restored: false, destination: null,
+        targets: [['moth', 'folded', -9, 9], ['moth', 'open', -3, 9], ['parcel', 'sealed', 3.5, 9], ['parcel', 'opening', 9, 9], ['crab', 'guarded', -9, 3], ['crab', 'open', -2, 3], ['sorter', 'sorting', 6.5, 3]].map(([kind, stage, x, y], i) => ({ id: 't' + i, kind, stage, x, y: y + 2, z: z - 16, routeDistance: s.d + 16, tell: .6, vulnerable: i % 2 === 1 || kind === 'sorter', drawers: 1, chainIndex: i, completedAt: s.cast ? t - (kind === 'sorter' || kind === 'crab' ? 1 : .3) : null })),
+        releases: [['letter', -5], ['letter', 0], ['bulb', 5]].map(([kind, x], i) => ({ id: 'r' + i, kind, x, y: 15, z: z - 14, routeDistance: s.d + 14, collectedAt: null })) }; }
+      e.previousPlayers = null; e.accumulator = 1 / 60;
     }
     let calls = 0, triangles = 0;
     for (let i = 0; i < 40; i++) { e.world.renderer.info.reset(); if (s.zoom) { e.hangar.time = 1.2; e.hangar.stage = { x: .5, y: .5, w: 1, h: 1 }; } e.draw(1 / 60); e.world.render(e.renderTime(), e.renderPlayer(), 1 / 60, false, s.zoom ? e.hangar : null); calls = Math.max(calls, e.world.renderer.info.render.calls); triangles = Math.max(triangles, e.world.renderer.info.render.triangles); }
