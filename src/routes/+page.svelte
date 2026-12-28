@@ -99,7 +99,7 @@
     if (next?.over) { clearDamageFeedback(); releaseFlightControls(); music?.pause(); deliveryAudio?.stop(); }
   }
   function initEngine() {
-    try { engine = new Engine(canvas, { onHud: updateHud, onStats: stats => { telemetry = stats; }, onPause: togglePause, onError: fail, lightingPreset, settings: fleet(), paints }); veil = true; hold(); void readyToFly().then(() => { veil = false; }); deliveryAudio?.prepare(); ready = true; frameShip(); }
+    try { engine = new Engine(canvas, { onHud: updateHud, onStats: stats => { telemetry = stats; }, onPause: togglePause, onError: fail, lightingPreset, settings: fleet(), paints }); veil = true; hold(); void unveil(); deliveryAudio?.prepare(); ready = true; frameShip(); }
     catch (e) { ready = false; error = `WebGL could not start. Enable hardware acceleration and reload. ${e.message}`; }
   }
   // Launch waits for shaders and textures, so the first seconds stay smooth.
@@ -129,6 +129,12 @@
     const box = !playing && document.querySelector('.hangar-stage')?.getBoundingClientRect(); if (!box?.width || !engine) return;
     engine.hangar.stage = { x: (box.x + box.width / 2) / innerWidth, y: (box.y + box.height / 2 + scrollY) / innerHeight, w: box.width / innerWidth, h: box.height / innerHeight };
   }
+  // The first frames of a new world draw behind the veil, then it lifts.
+  async function unveil() {
+    const turn = ++swap; await readyToFly();
+    for (let i = 0; i < 3; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+    if (turn === swap) veil = false;
+  }
   async function readyToFly() { const now = engine; await Promise.race([now.ready, new Promise(resolve => setTimeout(resolve, 7000))]); return now === engine && !!now; }
   function readLightingPreset() {
     try {
@@ -152,7 +158,7 @@
     if (settings.world) world = settings.world;
     releaseFlightControls();
     const travels = settings.world && settings.world !== engine.world.worldId; if (travels) veil = true;
-    engine.start({ host, solo, network, settings }); if (travels) { hold(); void readyToFly().then(() => { veil = false; }); } tryPlayMusic(); tilt?.calibrate(); if (document.hidden) togglePause(true);
+    engine.start({ host, solo, network, settings }); if (travels) { hold(); void unveil(); } tryPlayMusic(); tilt?.calibrate(); if (document.hidden) togglePause(true);
   }
   async function connect(create) {
     if (busy || !ready) return;
@@ -208,7 +214,7 @@
     network?.destroy(); network = null; music?.stop(); deliveryAudio?.stop(); musicBlocked = false; releaseFlightControls();
     screen = 'menu'; flags = [false, false]; hud = null; error = ''; busy = false; status = ''; replayPending = false; telemetry = { fps: 0, packetLoss: null }; clearDamageFeedback();
     // Keep the painted world alive; only a failed renderer is rebuilt.
-    if (broken) { engine?.destroy(); engine = null; initEngine(); } else { veil = true; engine.attract(fleet()); hold(); void readyToFly().then(() => { veil = false; }); }
+    if (broken) { engine?.destroy(); engine = null; initEngine(); } else { veil = true; engine.attract(fleet()); hold(); void unveil(); }
     void tick().then(frameShip);
   }
   async function copy() { try { await navigator.clipboard.writeText(room); copied = true; setTimeout(() => copied = false, 1500); } catch { status = 'Select and copy the room code below.'; } }
@@ -247,9 +253,14 @@
   function replayHost(guestShip) {
     const last = hud?.settings ?? fleet();
     const settings = flightSettings({ ...last, world, ships: [ship, guestShip ?? last.ships?.[1]], colors: [shipColor, last.colors?.[1]] });
-    if (solo) { start(settings); return; }
+    if (solo) { void relaunch(settings); return; }
     if (!network?.connection?.open) { error = 'Your wingmate is unavailable. Return to the hangar to reconnect.'; return; }
     network.replay(settings);
+  }
+  // Solo replays fade out before another world is built, so the cut is clean.
+  async function relaunch(settings) {
+    if (settings.world !== engine.world.worldId) { veil = true; await new Promise(resolve => setTimeout(resolve, 190)); if (!playing || !hud?.over) return; }
+    start(settings);
   }
   function playAgain() {
     if (replayPending) return;

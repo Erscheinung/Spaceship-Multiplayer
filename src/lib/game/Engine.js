@@ -6,6 +6,7 @@ import { createProjectiles } from './projectiles.js';
 import { worldPosition, courseFrame, FLIGHT_SPEED, cityObstacles } from './course.js';
 import { SHIP_COLORS, flightSettings } from './settings.js';
 import { normalizeLightingPreset } from './atmosphere.js';
+import { createFramePacer } from './quality.js';
 import { SHIPS, SHIP_IDS, shipSpec } from './ships.js';
 import { Simulation, STEP, CRUISE_SPEED, advanceFlight } from './simulation.js';
 import { createDeliveryVisuals } from './deliveryVisuals.js';
@@ -44,7 +45,7 @@ export class Engine {
     this.contextLost = e => { e.preventDefault(); this.setPaused(true); onError('WebGL context lost. Reload the page to restore graphics.'); };
     window.addEventListener('keydown', this.keydown); window.addEventListener('keyup', this.keyup); window.addEventListener('blur', this.blur); document.addEventListener('visibilitychange', this.visibility);
     this.world.renderer.domElement.addEventListener('webglcontextlost', this.contextLost);
-    this.frame = this.frame.bind(this); this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
+    this.pacer = createFramePacer(); this.frame = this.frame.bind(this); this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
     this.ready = this.warm();
   }
   setLightingPreset(preset) {
@@ -184,6 +185,7 @@ export class Engine {
   }
   frame(now) {
     if (this.paused || this.destroyed) return;
+    if (this.pacer && !this.pacer.due(now)) { this.raf = requestAnimationFrame(this.frame); return; }
     const elapsed = now - this.last, dt = Math.min(elapsed / 1000, 0.1); this.last = now;
     this.world.governor.sample(elapsed);
     if (this.mode === 'host') {

@@ -31,3 +31,31 @@ export function createResolutionGovernor({ max, min }, apply) {
     }
   };
 }
+
+// A frame here costs more than a 120 or 240 Hz screen allows, and drawing "as
+// fast as possible" on one lands frames after 2, 3 or 5 refreshes at random,
+// which reads as stutter. The pacer learns the refresh interval and draws on an
+// exact fraction of it: 60 fps at 60, 120 and 240 Hz, 72 at 144 Hz.
+export function createFramePacer() {
+  const recent = new Float64Array(48), sorted = new Float64Array(48); let count = 0, seen = 0, refresh = 1000 / 60, every = 1, waited = 0;
+  return {
+    get every() { return every; },
+    get refresh() { return refresh; },
+    // Call on every refresh; true when this one should be drawn.
+    due(now) {
+      const gap = now - seen; seen = now;
+      if (gap > 2 && gap < 40) {
+        recent[count++ % 48] = gap;
+        if (count >= 24 && count % 24 === 0) {
+          sorted.fill(Infinity); for (let i = 0; i < Math.min(count, 48); i++) sorted[i] = recent[i];
+          // Heavy frames only ever lengthen gaps, so a low quantile is the screen.
+          refresh = sorted.sort()[Math.floor(Math.min(count, 48) * .2)];
+          every = Math.max(1, Math.floor(1000 / refresh / 60 + .08));
+        }
+      }
+      waited += gap;
+      if (waited < (every - .5) * refresh) return false;
+      waited = 0; return true;
+    }
+  };
+}
