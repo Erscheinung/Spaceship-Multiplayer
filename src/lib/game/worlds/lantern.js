@@ -4,6 +4,7 @@ import { block, tram } from './lantern/market.js';
 import { sky, enamel } from './lantern/light.js';
 import { landmark } from './lantern/landmarks.js';
 import { seeded } from './kit.js';
+import { createStop } from './lantern/stop.js';
 
 
 function streetcars(scene,material) {
@@ -63,6 +64,7 @@ export function createLantern({scene, quality}) {
   const pilot=new Vector3();
   const material=enamel(pilot), detail=quality.detail>.75;
   const landmarks=[];
+  let stop=null;
   const city=districts(scene,material,(b,i)=>{
     block(b,i,detail);
     if(i===2||i===12||i===7)tram(b,i<8?-21.37:21.37,7.05,i===7?-4:3);
@@ -74,9 +76,11 @@ export function createLantern({scene, quality}) {
     sky,ready:material.map.userData.ready,
     obstacle(piece){
       const object=landmark(piece,material,quality.detail);
+      object.visible=true;
       object.traverse(child=>{if(child.isMesh)landmarks.push(child.geometry);});
       return object;
     },
+    stop(){ stop=createStop({material,detail:quality.detail}); return stop; },
     update({distance,camera,time,point}) {
       if(point)pilot.copy(point).applyMatrix4(camera.matrixWorldInverse);
       city.update(distance);
@@ -84,6 +88,7 @@ export function createLantern({scene, quality}) {
       backdrop.position.copy(camera.position);
     },
     dispose(){
+      stop?.dispose();
       for(const geometry of landmarks)geometry.dispose();
       city.dispose();trains.dispose();backdrop.removeFromParent();backdrop.geometry.dispose();
       material.map.dispose();material.gradientMap.dispose();material.dispose();
