@@ -5,6 +5,7 @@ import { neighbourhood } from './postlands/islands.js';
 import { viaduct } from './postlands/viaduct.js';
 import { bank, petals } from './postlands/air.js';
 import { landmark } from './postlands/landmarks.js';
+import { createPostStop } from './postlands/stop.js';
 
 const sky={
   dayZenith:0x001676,dayHorizon:0x46aaff,nightZenith:0x030725,nightHorizon:0x142952,
@@ -168,9 +169,11 @@ export function createPostlands({scene,quality}){
     mesh.count=batch.items.length; batch.mesh=mesh; objects.push(batch); scene.add(mesh);
   }
   const horizon=bank(material,false),sea=bank(material,true),fall=petals(scene,detail);
+  let stop;
   scene.add(horizon,sea);
   return {
     sky,ready:Promise.all([map.userData.ready,lights.userData.ready]),
+    stop(){ return stop ??= createPostStop(material); },
     obstacle(piece){
       const group=landmark(piece,material,detail);
       group.traverse(obj=>{if(obj.geometry) geometries.add(obj.geometry);});
@@ -204,6 +207,7 @@ export function createPostlands({scene,quality}){
       }
     },
     dispose(){
+      stop?.dispose();
       for(const {mesh} of objects){mesh.removeFromParent();mesh.dispose();}
       horizon.removeFromParent();sea.removeFromParent();horizon.geometry.dispose();sea.geometry.dispose();
       fall.dispose();for(const g of geometries)g.dispose();

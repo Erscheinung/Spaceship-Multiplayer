@@ -565,9 +565,13 @@ export function collectDelivery(delivery, { players, playerStarts, releaseStarts
   const destination = delivery.destination;
   if (!destination || destination.deliveredAt !== null || destination.failedAt !== null) return;
   const start = destinationStart ?? destination;
+  // The hoop frames the whole lane, so this is a gate and not a sphere: the
+  // lane's edge counts at any height a ship can pass the hoop.
   for (const pilot of livePilots(players)) {
     const pilotStart = playerStarts[pilot.id] ?? pilot;
-    if (!relativeSweep(pilotStart, pilot, start, destination, { x: 12, y: 14, z: delivery.endless ? 55 : 13 })) continue;
+    // Ahead before this step and level with it (or within reach) after it.
+    const reach = delivery.endless ? 55 : 13, before = pilotStart.z - start.z, after = pilot.z - destination.z;
+    if (before < -reach || after > reach || Math.abs(pilot.x - destination.x) > 14 || Math.abs((pilot.y ?? 0) - destination.y) > 15) continue;
     if ((delivery.endless ? delivery.rack.reduce((sum, rack) => sum + rack.letters, 0) : delivery.recovered) > 0) {
       destination.deliveredAt = time;
       delivery.delivered = delivery.endless ? delivery.delivered + delivery.rack.reduce((sum, rack) => sum + rack.letters, 0) : delivery.recovered;
