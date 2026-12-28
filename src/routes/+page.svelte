@@ -17,7 +17,8 @@
   let deliveryAudio, lastDelivery = null;
   let postcardBook = [];
   try { if (typeof window !== 'undefined') postcardBook = JSON.parse(localStorage.getItem('afterlight-postcards') || '[]'); if (!Array.isArray(postcardBook)) postcardBook = []; } catch { postcardBook = []; }
-  try { const saved = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('neon-wing.hangar')) || 'null'); if (saved) { const safe = flightSettings({ world: saved.world, ships: [saved.ship], colors: [saved.color] }); world = safe.world; ship = safe.ships[0]; shipColor = safe.colors[0]; } } catch { /* a private window simply starts with the defaults */ }
+  let paints = {}; // each ship keeps the last colour chosen for it
+  try { const saved = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('neon-wing.hangar')) || 'null'); if (saved) { const safe = flightSettings({ world: saved.world, ships: [saved.ship], colors: [saved.color] }); world = safe.world; ship = safe.ships[0]; shipColor = safe.colors[0]; if (saved.paints && typeof saved.paints === 'object') paints = saved.paints; } } catch { /* a private window simply starts with the defaults */ }
   let music, musicMuted = false, musicBlocked = false;
   let recovering = false, tiltEnabled = false, tiltBusy = false, tiltAttempt = 0;
   let lightingPreset = 'auto';
@@ -98,15 +99,29 @@
     if (next?.over) { clearDamageFeedback(); releaseFlightControls(); music?.pause(); deliveryAudio?.stop(); }
   }
   function initEngine() {
-    try { engine = new Engine(canvas, { onHud: updateHud, onStats: stats => { telemetry = stats; }, onPause: togglePause, onError: fail, lightingPreset, settings: fleet() }); hold(); ready = true; frameShip(); }
+    try { engine = new Engine(canvas, { onHud: updateHud, onStats: stats => { telemetry = stats; }, onPause: togglePause, onError: fail, lightingPreset, settings: fleet() }); hold(); deliveryAudio?.prepare(); ready = true; frameShip(); }
     catch (e) { ready = false; error = `WebGL could not start. Enable hardware acceleration and reload. ${e.message}`; }
   }
   // Launch waits for shaders and textures, so the first seconds stay smooth.
   function hold() { const waiting = engine.ready; warming = true; void waiting.then(() => { if (engine?.ready === waiting) warming = false; }); }
+  // Building a city blocks the main thread briefly. The veil fades on the
+  // compositor, so the swap reads as a cut between places, never as a freeze.
+  let veil = false, swap = 0;
+  async function enterWorld(direction) {
+    const turn = ++swap; veil = true;
+    await new Promise(resolve => setTimeout(resolve, 170));
+    if (turn !== swap) return;
+    if (!playing && engine) { engine.preview(fleet(), direction); hold(); await readyToFly(); }
+    if (turn === swap) veil = false;
+  }
   function changeHangar(next) {
+    const travels = next.world !== world;
+    if (next.ship !== ship) next.color = Object.hasOwn(SHIP_COLORS, paints[next.ship]) ? paints[next.ship] : SHIPS[next.ship].accent;
+    else if (next.color !== shipColor) paints = { ...paints, [next.ship]: next.color };
     ({ ship, world, color: shipColor } = next);
-    try { localStorage.setItem('neon-wing.hangar', JSON.stringify({ ship, world, color: shipColor })); } catch { /* storage is optional */ }
-    if (!playing && engine) { const before = engine.ready; engine.preview(fleet(), next.direction || 1); if (engine.ready !== before) hold(); }
+    try { localStorage.setItem('neon-wing.hangar', JSON.stringify({ ship, world, color: shipColor, paints })); } catch { /* storage is optional */ }
+    if (travels && !playing) void enterWorld(next.direction || 1);
+    else if (!playing && engine) engine.preview(fleet(), next.direction || 1);
   }
   // Tell the renderer which part of the screen the panels leave free.
   function frameShip() {
@@ -263,7 +278,7 @@
 
 <svelte:head><title>Neon Wing</title><meta name="description" content="Fly a courier ship through painted cities above the clouds. Pick a ship, pick a world, and bring the night mail home, alone or with a friend." /><meta name="theme-color" content="#2b86e8" /></svelte:head>
 
-<div class="game-canvas" bind:this={canvas}></div>
+<div class="game-canvas" class:veiled={veil && !playing} bind:this={canvas}></div>
 <div class:in-game={playing} class="shell">
   {#if !playing}
     <header>

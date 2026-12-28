@@ -19,7 +19,9 @@ a{color:inherit;text-decoration:none}
 svg{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 
 .game-canvas{position:fixed;inset:0}
-.game-canvas canvas{display:block;width:100%;height:100%}
+.game-canvas{background:#2c2a63}
+.game-canvas canvas{display:block;width:100%;height:100%;transition:opacity .16s linear}
+.game-canvas.veiled canvas{opacity:0}
 .game-canvas canvas,.touch-pad,.touch-pad *,.flight-actions button,.flight-actions button *{touch-action:none}
 .game-canvas,.shell,.shell *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .shell input:not([type=range]),.shell .room-code{-webkit-user-select:text;user-select:text}
@@ -100,8 +102,8 @@ kbd{font:900 13px var(--body);padding:3px 8px;border-radius:7px;background:var(-
   .previous{justify-self:start;margin-left:28px}
   .next{justify-self:end;margin-right:28px}
   .hangar-dots{grid-column:2;grid-row:3;align-self:end;justify-self:center;margin-bottom:84px;z-index:2}
-  .keys{display:block;position:fixed;right:28px;bottom:28px;color:#fff;font-size:15px;text-shadow:0 1px 8px #1a1c5a}
-  .keys kbd{margin-left:12px;text-shadow:none}
+  .keys{display:block;position:fixed;right:28px;bottom:28px;padding:8px 14px 8px 2px;border-radius:14px;background:#231f47c0;color:#fff;font-size:15px}
+  .keys kbd{margin-left:12px}
 }
 /* Phone: the ship owns the top, one thumb reaches everything else. */
 @media not all and (min-width:860px) and (min-height:560px){

@@ -91,9 +91,9 @@ export function createScene(container, { clock, quality = detectQuality(), world
         // The view is offset so the ship sits in the middle of the free stage,
         // whatever shape the panels leave for it.
         const a = .62 + Math.sin(hangar.time * .28) * .34, w = container.clientWidth, h = container.clientHeight, stage = hangar.stage;
-        const free = Math.min(stage.w * w, stage.h * h * 1.75) / h, r = 5.6 / (Math.tan(Math.PI * 21 / 180) * Math.max(.3, free));
+        const free = Math.min(stage.w * w, stage.h * h * 1.75) / h, r = 4.9 / (Math.tan(Math.PI * 21 / 180) * Math.max(.3, free));
         const ahead = Math.cos(a) * r, aside = Math.sin(a) * r;
-        desired.set(point.x - frame.forward.x * ahead + frame.right.x * aside + frame.up.x * r * .26, point.y - frame.forward.y * ahead + frame.right.y * aside + frame.up.y * r * .26, point.z - frame.forward.z * ahead + frame.right.z * aside + frame.up.z * r * .26);
+        desired.set(point.x - frame.forward.x * ahead + frame.right.x * aside + frame.up.x * r * .44, point.y - frame.forward.y * ahead + frame.right.y * aside + frame.up.y * r * .44, point.z - frame.forward.z * ahead + frame.right.z * aside + frame.up.z * r * .44);
         look.set(point.x, point.y, point.z);
         camera.setViewOffset(w, h, (.5 - stage.x) * w, (.5 - stage.y) * h, w, h);
         camera.position.copy(desired); camera.up.set(0, 1, 0);
