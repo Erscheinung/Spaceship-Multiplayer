@@ -1,4 +1,5 @@
-import { cityObstacles, FLIGHT_SPEED, hitsBuilding, worldPosition, courseFrame } from './course.js';
+import { magnetReach, abilityActive } from './ships.js';
+import { cityObstacles, BEND_DRIFT, FLIGHT_SPEED, hitsBuilding, worldPosition, courseFrame } from './course.js';
 
 export const DELIVERY_DEADLINE = 90;
 const TARGET_LINGER = 0.7;
@@ -38,18 +39,41 @@ function routePosition(routeDistance, time) {
 
 export function deliverySightlineClear(start, end, obstacles, padding = .45) {
   if (![start.x, start.y ?? 0, start.z, end.x, end.y ?? 0, end.z, padding].every(Number.isFinite)) return false;
-  const length = Math.hypot(end.x - start.x, (end.y ?? 0) - (start.y ?? 0), end.z - start.z);
-  const steps = Math.max(1, Math.ceil(length));
-  for (let index = 1; index <= steps; index++) {
-    const amount = index / steps;
-    const point = {
-      x: start.x + (end.x - start.x) * amount,
-      y: (start.y ?? 0) + ((end.y ?? 0) - (start.y ?? 0)) * amount,
-      z: start.z + (end.z - start.z) * amount
-    };
-    if (obstacles.some(obstacle => hitsBuilding(point, obstacle, padding))) return false;
+  // Exact segment/box slabs. Marching the ray a metre at a time cost whole
+  // frames whenever an encounter searched for a lane.
+  const sy = start.y ?? 0, dx = end.x - start.x, dy = (end.y ?? 0) - sy, dz = end.z - start.z;
+  for (const o of obstacles) {
+    const low = o.kind === 'gate' ? o.y - o.height / 2 : -4, high = o.kind === 'gate' ? o.y + o.height / 2 : o.height - 4;
+    if (crossesBox(start.x - o.x, sy - (low + high) / 2, start.z - o.z, dx, dy, dz, o.width / 2 + padding, (high - low) / 2 + padding, o.depth / 2 + padding)) return false;
   }
   return true;
+}
+
+function crossesBox(ox, oy, oz, dx, dy, dz, rx, ry, rz) {
+  let near = 0, far = 1;
+  for (let axis = 0; axis < 3; axis++) {
+    const o = axis === 0 ? ox : axis === 1 ? oy : oz, d = axis === 0 ? dx : axis === 1 ? dy : dz, r = axis === 0 ? rx : axis === 1 ? ry : rz;
+    if (Math.abs(d) < 1e-8) { if (Math.abs(o) >= r) return false; continue; }
+    const a = (-r - o) / d, b = (r - o) / d;
+    near = Math.max(near, Math.min(a, b)); far = Math.min(far, Math.max(a, b));
+    if (near >= far) return false;
+  }
+  return true;
+}
+
+// World frame of an obstacle at one instant. Obstacle records are rebuilt on
+// every tick, so a weak cache expires with them and never goes stale.
+const bankedBoxes = new WeakMap();
+function bankedBox(obstacle, time) {
+  let box = bankedBoxes.get(obstacle);
+  if (box?.time === time && box.z === obstacle.z) return box;
+  const f = courseFrame(time * FLIGHT_SPEED - obstacle.z);
+  const low = obstacle.kind === 'gate' ? obstacle.y - obstacle.height / 2 : -4;
+  const high = obstacle.kind === 'gate' ? obstacle.y + obstacle.height / 2 : obstacle.height - 4;
+  const y = (low + high) / 2, x = obstacle.x;
+  box = { time, z: obstacle.z, f, x: f.x + f.right.x * x + f.up.x * y, y: f.y + f.right.y * x + f.up.y * y, zWorld: f.z + f.right.z * x + f.up.z * y, half: (high - low) / 2 };
+  bankedBoxes.set(obstacle, box);
+  return box;
 }
 
 // Check the rendered, banked route too: a target around a bend must not
@@ -61,36 +85,26 @@ export function forwardSightlineClear(start, end, obstacles, time, padding = .45
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
   if ((dx * frame.forward.x + dy * frame.forward.y + dz * frame.forward.z) / Math.max(.001, Math.hypot(dx, dy, dz)) < Math.cos(Math.PI / 5)) return false;
   if (!deliverySightlineClear(start, end, obstacles, padding)) return false;
-  // Slab intersection of the actual world-space sight ray and each banked
-  // obstacle box; no per-frame mesh raycasts or allocations of Three objects.
   for (const obstacle of obstacles) {
-    const f = courseFrame(time * FLIGHT_SPEED - obstacle.z);
-    const low = obstacle.kind === 'gate' ? obstacle.y - obstacle.height / 2 : -4;
-    const high = obstacle.kind === 'gate' ? obstacle.y + obstacle.height / 2 : obstacle.height - 4;
-    const center = worldPosition(obstacle.x, (low + high) / 2, obstacle.z, time);
-    let near = 0, far = 1;
-    for (const [axis, extent] of [[f.right, obstacle.width / 2], [f.up, (high - low) / 2], [f.forward, obstacle.depth / 2]]) {
-      const origin = (a.x - center.x) * axis.x + (a.y - center.y) * axis.y + (a.z - center.z) * axis.z;
-      const delta = dx * axis.x + dy * axis.y + dz * axis.z;
-      const radius = extent + padding;
-      if (Math.abs(delta) < 1e-8) { if (Math.abs(origin) > radius) { far = -1; break; } }
-      else {
-        const t1 = (-radius - origin) / delta, t2 = (radius - origin) / delta;
-        near = Math.max(near, Math.min(t1, t2)); far = Math.min(far, Math.max(t1, t2));
-      }
-      if (near > far) break;
-    }
-    if (near <= far) return false;
+    const { f, x, y, zWorld, half } = bankedBox(obstacle, time);
+    const ox = a.x - x, oy = a.y - y, oz = a.z - zWorld, { right: r, up: u, forward: w } = f;
+    if (crossesBox(ox * r.x + oy * r.y + oz * r.z, ox * u.x + oy * u.y + oz * u.z, ox * w.x + oy * w.y + oz * w.z,
+      dx * r.x + dy * r.y + dz * r.z, dx * u.x + dy * u.y + dz * u.z, dx * w.x + dy * w.y + dz * w.z,
+      obstacle.width / 2 + padding, half + padding, obstacle.depth / 2 + padding)) return false;
   }
   return true;
 }
+
+// At most this many rays per search. A bend without an early answer simply
+// retries a moment later, from a fresh viewpoint, instead of dropping frames.
+const SEARCH_BUDGET = 900;
 
 // Encounter routes are chosen against the same deterministic collision kit
 // used by host and guest. Testing the whole approach ray (plus the target's
 // small authored sway) prevents a readable silhouette from being staged
 // behind a poster tower even when its final point itself is in open space.
-export function clearEncounterAnchor(pilot, time, approach, preferredX, preferredY, { sway = 0, verticalSway = 0, depth = 0, padding = 1, warning = 0 } = {}) {
-  const obstacles = cityObstacles(time, [pilot]);
+export function clearEncounterAnchor(pilot, time, approach, preferredX, preferredY, { sway = 0, verticalSway = 0, depth = 0, padding = 1, warning = 0, world = 'postlands' } = {}) {
+  const obstacles = cityObstacles(time, [pilot], world);
   const xChoices = [...new Set([clamp(preferredX, -10.5, 10.5), clamp(pilot.x, -10.5, 10.5), -10.5, -7, -3.5, 0, 3.5, 7, 10.5])]
     .sort((a, b) => Math.abs(a - preferredX) - Math.abs(b - preferredX));
   const yChoices = [...new Set([clamp(preferredY, 2, 24), clamp((pilot.y ?? 0) + 4, 2, 24), 4, 8, 12, 18, 24])]
@@ -105,7 +119,7 @@ export function clearEncounterAnchor(pilot, time, approach, preferredX, preferre
     for (let elapsed = step; elapsed <= warning + step / 2; elapsed += step) {
       const futureTime = time + elapsed;
       const curve = courseFrame(futureTime * FLIGHT_SPEED - predicted.z).curvature;
-      const drift = -curve * (FLIGHT_SPEED + predicted.boost) ** 2 * .16;
+      const drift = -curve * (FLIGHT_SPEED + predicted.boost) ** 2 * BEND_DRIFT;
       predicted.vx += (drift - predicted.vx) * (1 - Math.exp(-step * 10));
       predicted.x = clamp(predicted.x + predicted.vx * step, -12.85, 12.85);
       predicted.z -= predicted.boost * step;
@@ -113,20 +127,25 @@ export function clearEncounterAnchor(pilot, time, approach, preferredX, preferre
       // choose the high lane, but is never required to keep climbing.
       predicted.y = Math.max(0, (pilot.y ?? 0) - Math.max(0, -(pilot.vy ?? 0)) * elapsed);
       if (Math.round(elapsed / step) % 6 === 0 || elapsed + step > warning) {
-        forecasts.push({ pilot: { ...predicted }, time: futureTime, obstacles: cityObstacles(futureTime, [predicted]) });
+        forecasts.push({ pilot: { ...predicted }, time: futureTime, obstacles: cityObstacles(futureTime, [predicted], world) });
       }
     }
   }
+  let budget = SEARCH_BUDGET;
+  // The far end of the tell is the likeliest to be blocked: test it first.
+  forecasts.reverse();
   for (const distance of [...new Set([approach, approach - 15, approach - 30, 55, 40])]) {
     if (warning && distance < (FLIGHT_SPEED + (pilot.boost ?? 0)) * warning + 12) continue;
     for (const y of yChoices) {
       for (const x of xChoices) {
+        if (budget <= 0) return null;
         let clear = true;
         for (const forecast of forecasts) {
           for (const xOffset of new Set([-sway, 0, sway])) {
             for (const yOffset of new Set([-verticalSway, verticalSway])) {
               for (const zOffset of new Set([0, depth])) {
                 const end = { x: clamp(x + xOffset, -11, 11), y: clamp(y + yOffset, 1.5, 24), z: pilot.z - distance - zOffset + (forecast.time - time) * FLIGHT_SPEED };
+                budget--;
                 if (!forwardSightlineClear(forecast.pilot, end, forecast.obstacles, forecast.time, padding)) { clear = false; break; }
               }
               if (!clear) break;
@@ -143,10 +162,11 @@ export function clearEncounterAnchor(pilot, time, approach, preferredX, preferre
   return null;
 }
 
-export function createDeliveryState(endless = false) {
+export function createDeliveryState(endless = false, world = 'postlands') {
   return {
+    world,
     phase: 'intro',
-    endless, nextEncounter: 5, encounterSerial: 0, bag: [], event: 'LASERS AUTO-FIRE · break amber orbs · collect diamond upgrades', district: 0, postcards: [], deliveries: 0,
+    endless, nextEncounter: 5, encounterSerial: 0, bag: [], event: 'Your lasers fire themselves. Break amber lamps and grab gems.', district: 0, postcards: [], deliveries: 0,
     elapsed: 0,
     deadline: DELIVERY_DEADLINE,
     recovered: 0,
@@ -201,7 +221,7 @@ function spawnMoth(delivery, players, time, index) {
   // clear block gap so the first moth appears before, rather than behind, the
   // market poster tower that previously swallowed its entire tell.
   const approach = pilot.boost > 40 ? 105 : 90;
-  const anchor = clearEncounterAnchor(pilot, time, approach, pilot.x + offsets[index], (pilot.y ?? 0) + heights[index], { sway: .7, verticalSway: .75, warning: pilot.boost > 40 ? 1.1 : 1.8 });
+  const anchor = clearEncounterAnchor(pilot, time, approach, pilot.x + offsets[index], (pilot.y ?? 0) + heights[index], { world: delivery.world, sway: .7, verticalSway: .75, warning: pilot.boost > 40 ? 1.1 : 1.8 });
   if (!anchor) return;
   const target = targetBase(`mail-moth-${index + 1}`, 'moth', `moth-${index + 1}`, pilot, time, anchor.approach, anchor.x - pilot.x, anchor.y - (pilot.y ?? 0), 2.45);
   target.swoop = index % 2 ? -1 : 1;
@@ -214,7 +234,7 @@ function spawnParcels(delivery, players, time) {
   const pilot = leadPilot(players);
   const chainLength = 4;
   const preferredX = pilot.x * .65;
-  const anchor = clearEncounterAnchor(pilot, time, 100, preferredX, (pilot.y ?? 0) + 1, { sway: 3.5, verticalSway: 1.55, depth: (chainLength - 1) * 7, warning: 1.3 });
+  const anchor = clearEncounterAnchor(pilot, time, 100, preferredX, (pilot.y ?? 0) + 1, { world: delivery.world, sway: 3.5, verticalSway: 1.55, depth: (chainLength - 1) * 7, warning: 1.3 });
   if (!anchor) return;
   const base = targetBase('mail-parcel-1', 'parcel', 'parcel-train', pilot, time, anchor.approach, anchor.x - pilot.x, anchor.y - (pilot.y ?? 0), 1.5);
   for (let index = 0; index < chainLength; index++) {
@@ -239,7 +259,7 @@ function spawnParcels(delivery, players, time) {
 function spawnCrab(delivery, players, time) {
   const pilot = leadPilot(players);
   const preferredX = pilot.x + (pilot.x > 0 ? -5 : 5);
-  const anchor = clearEncounterAnchor(pilot, time, pilot.boost > 40 ? 165 : 110, preferredX, (pilot.y ?? 0) + 2, { warning: 2 });
+  const anchor = clearEncounterAnchor(pilot, time, pilot.boost > 40 ? 165 : 110, preferredX, (pilot.y ?? 0) + 2, { world: delivery.world, warning: 2 });
   if (!anchor) return;
   const target = targetBase('mail-crab-1', 'crab', 'sign-crab', pilot, time, anchor.approach, anchor.x - pilot.x, anchor.y - (pilot.y ?? 0), 2.1);
   target.repairAt = null;
@@ -247,17 +267,40 @@ function spawnCrab(delivery, players, time) {
   delivery.milestones.crab = true;
 }
 
-function spawnDestination(delivery, players, time) {
+// The hoop spans the whole route, so it needs a stretch of its own, and the
+// pilot needs to see it: no bridge overhead and no tower in mid-lane for the
+// last stretch of the approach.
+export const STOP_APPROACH = 90;
+export function stopInView(z, time, world) {
+  return cityObstacles(time, [{ z: z + STOP_APPROACH + 40 }], world).every(o => {
+    const reach = (o.depth ?? 0) / 2;
+    if (Math.abs(o.z - z) <= reach + 9) return false;
+    // Nor may a bridge just behind it cut across the ring.
+    if (o.kind === 'gate' && o.z < z && z - o.z < reach + 30) return false;
+    const between = o.z + reach > z && o.z - reach < z + STOP_APPROACH;
+    return !between || (o.kind !== 'gate' && Math.abs(o.x) - o.width / 2 > 3);
+  });
+}
+
+const mailAboard = delivery => delivery.rack.reduce((sum, rack) => sum + rack.letters, 0);
+
+export function spawnDestination(delivery, players, time) {
   const pilot = leadPilot(players);
   // Normal play always cruises. At the combined route/cruise closing speed,
   // this places the shop about twelve seconds away while still letting boost
   // produce an earlier, earned arrival.
-  const routeDistance = courseProgress(pilot, time) + (FLIGHT_SPEED + 25) * 12;
+  const ideal = courseProgress(pilot, time) + (FLIGHT_SPEED + 25) * 11;
+  let routeDistance = ideal;
+  // Look outwards from the ideal spot, earlier and later in turn.
+  for (let i = 0; i <= 76; i++) {
+    routeDistance = ideal + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 4;
+    if (stopInView(routePosition(routeDistance, time), time, delivery.world)) break;
+  }
   delivery.destination = {
     id: 'mail-destination',
     shop: 'nightjar-radio',
-    x: clamp(pilot.x * .25, -4, 4),
-    y: clamp((pilot.y ?? 0) * .35 + 3, 3, 10),
+    x: 0,
+    y: 9,
     z: routePosition(routeDistance, time),
     r: 12,
     routeDistance,
@@ -351,7 +394,7 @@ function updateCrab(target, time, callbacks, delivery) {
       target.completedAt = time;
       target.stage = 'repaired';
       delivery.repaired++;
-      if (delivery.endless) delivery.event = 'SIGN REPAIRED · +250 · collect the released bulb';
+      if (delivery.endless) delivery.event = 'Sign repaired, +250. Grab the bulb.';
       addRelease(delivery, target, 'bulb', 'repair-bulb', time, 0, -.5);
       callbacks.score?.(250);
       callbacks.effect?.(target.x, target.z, 'cyan', target.y);
@@ -390,8 +433,22 @@ export function advanceDelivery(delivery, { time, dt, players, callbacks = {} })
     const lead = leadPilot(players);
     delivery.targets = delivery.targets.filter(target => target.z < lead.z + 28);
     delivery.releases = delivery.releases.filter(release => release.z < lead.z + 28);
+    if (delivery.prompted && !delivery.targets.some(target => target.completedAt === null)) {
+      delivery.prompted = false;
+      if (delivery.event.includes(':')) delivery.event = mailAboard(delivery) ? 'Mail aboard. A post stop is on the way.' : 'Break amber lamps and grab gems.';
+    }
     if (time >= delivery.nextEncounter) spawnRoamingEncounter(delivery, players, time, callbacks.random ?? Math.random);
-    if (delivery.destination && time - delivery.destination.spawnedAt > 20) {
+    // A post stop is only worth flying to with something to post.
+    if (delivery.stopDue && !delivery.destination && mailAboard(delivery) > 0) {
+      delivery.stopDue = false;
+      spawnDestination(delivery, players, time);
+      delivery.destination.shop = ['nightjar-radio', 'comet-coffee', 'moss-moon'][delivery.district];
+      delivery.restored = false; delivery.success = null;
+    }
+    const missed = delivery.destination && delivery.destination.z > lead.z + 58;
+    if (missed || (delivery.destination && time - delivery.destination.spawnedAt > 24)) {
+      // Flew past with mail still aboard: the same shop opens again further on.
+      if (delivery.destination.deliveredAt === null) delivery.stopDue = true;
       delivery.destination = null; delivery.restored = false;
     }
   } else {
@@ -468,7 +525,7 @@ export function hitDeliveryTargets(delivery, { bullets, bulletStarts, targetStar
     for (const target of targets) {
       if (!target.vulnerable || target.completedAt !== null) continue;
       const targetStart = targetStarts.get(target.id) ?? target;
-      const radius = target.r + .25;
+      const radius = target.r + (bullet.r ?? .25);
       if (!relativeSweep(bulletStart, bullet, targetStart, target, { x: radius, y: radius, z: radius })) continue;
       bullet.life = 0;
       if (target.kind === 'moth') releaseMoth(delivery, target, time, callbacks);
@@ -522,9 +579,9 @@ export function collectDelivery(delivery, { players, playerStarts, releaseStarts
       const releaseStart = releaseStarts.get(release.id) ?? release;
       const radius = release.r + 1.8;
       const crossed = relativeSweep(pilotStart, pilot, releaseStart, release, { x: radius, y: radius, z: radius });
-      const nearby = Math.hypot(pilot.x - release.x, (pilot.y ?? 0) - release.y, pilot.z - release.z) < 7;
+      const nearby = Math.hypot(pilot.x - release.x, (pilot.y ?? 0) - release.y, pilot.z - release.z) < Math.max(7, magnetReach(pilot));
       if (nearby && !crossed) {
-        const pull = 1 - Math.exp(-dt * 5);
+        const pull = 1 - Math.exp(-dt * (abilityActive(pilot, 'kestrel') ? 11 : 5));
         release.x += (pilot.x - release.x) * pull;
         release.y += ((pilot.y ?? 0) - release.y) * pull;
         release.z += (pilot.z - release.z) * pull;
@@ -540,12 +597,16 @@ export function collectDelivery(delivery, { players, playerStarts, releaseStarts
   const destination = delivery.destination;
   if (!destination || destination.deliveredAt !== null || destination.failedAt !== null) return;
   const start = destinationStart ?? destination;
+  // The hoop frames the whole lane, so this is a gate and not a sphere: the
+  // lane's edge counts at any height a ship can pass the hoop.
   for (const pilot of livePilots(players)) {
     const pilotStart = playerStarts[pilot.id] ?? pilot;
-    if (!relativeSweep(pilotStart, pilot, start, destination, { x: 12, y: 14, z: delivery.endless ? 55 : 13 })) continue;
-    if ((delivery.endless ? delivery.rack.reduce((sum, rack) => sum + rack.letters, 0) : delivery.recovered) > 0) {
+    // Ahead before this step and level with it (or within reach) after it.
+    const reach = delivery.endless ? 55 : 13, before = pilotStart.z - start.z, after = pilot.z - destination.z;
+    if (before < -reach || after > reach || Math.abs(pilot.x - destination.x) > 14 || Math.abs((pilot.y ?? 0) - destination.y) > 15) continue;
+    if ((delivery.endless ? mailAboard(delivery) : delivery.recovered) > 0) {
       destination.deliveredAt = time;
-      delivery.delivered = delivery.endless ? delivery.delivered + delivery.rack.reduce((sum, rack) => sum + rack.letters, 0) : delivery.recovered;
+      delivery.delivered = delivery.endless ? delivery.delivered + mailAboard(delivery) : delivery.recovered;
       delivery.restored = true;
       delivery.grade = gradeFor(delivery);
       delivery.success = true;
@@ -553,7 +614,7 @@ export function collectDelivery(delivery, { players, playerStarts, releaseStarts
         delivery.deliveries++;
         const card = ['Nightjar Radio', 'Comet Coffee', 'Moss & Moon'][delivery.district];
         if (!delivery.postcards.includes(card)) delivery.postcards.push(card);
-        delivery.event = `${card} restored · postcard collected`;
+        delivery.event = `${card} is back on the air. Postcard collected.`;
         delivery.nextEncounter = Math.max(delivery.nextEncounter, time + 7);
       }
       delivery.rack.forEach(rack => { rack.letters = 0; rack.bulbs = 0; });
@@ -584,12 +645,13 @@ function finish(delivery, time, success, reason) {
   };
 }
 
-export function finishDelivery(delivery, { time, allPilotsLost = false }) {
+export function finishDelivery(delivery, { time, players = [], allPilotsLost = false }) {
+  const passed = (leadPilot(players)?.z ?? 0) + 45;
   delivery.targets = delivery.targets.filter(target => target.completedAt === null
-    ? target.z < 45
+    ? target.z < passed
     : time - target.completedAt <= (target.kind === 'crab' || target.kind === 'sorter' ? 2.5 : TARGET_LINGER));
   delivery.releases = delivery.releases.filter(release => release.collectedAt === null
-    ? release.life > 0 && release.z < 45
+    ? release.life > 0 && release.z < passed
     : time - release.collectedAt <= RELEASE_LINGER);
 
   if (delivery.endless) return allPilotsLost;
@@ -606,7 +668,7 @@ export function finishDelivery(delivery, { time, allPilotsLost = false }) {
     return false;
   }
   if (time >= DELIVERY_DEADLINE) {
-    finish(delivery, time, false, delivery.destination?.failedAt !== null ? 'no-mail' : 'deadline');
+    finish(delivery, time, false, delivery.destination?.failedAt != null ? 'no-mail' : 'deadline');
     return true;
   }
   return false;
@@ -629,24 +691,23 @@ function spawnRoamingEncounter(delivery, players, time, random) {
   if (kind === 'crab') spawnCrab(delivery, players, time);
   if (kind === 'sorter') {
     const pilot = leadPilot(players);
-    const anchor = clearEncounterAnchor(pilot, time, pilot.boost > 40 ? 165 : 110, pilot.x, (pilot.y ?? 0) + 1, { sway: .8, warning: 2 });
-    if (!anchor) { delivery.bag.push(kind); delivery.nextEncounter = time + 2; return; }
+    const anchor = clearEncounterAnchor(pilot, time, pilot.boost > 40 ? 165 : 110, pilot.x, (pilot.y ?? 0) + 1, { world: delivery.world, sway: .8, warning: 2 });
+    if (!anchor) { delivery.bag.push(kind); delivery.nextEncounter = time + .37; return; }
     const target = targetBase('sorter', 'sorter', 'night-sorter', pilot, time, anchor.approach, anchor.x - pilot.x, anchor.y - (pilot.y ?? 0), 3.4);
     target.drawers = 0; target.nextDrawer = time + 1; delivery.targets.push(target);
   }
-  if (delivery.targets.length === before) { delivery.bag.push(kind); delivery.nextEncounter = time + 2; return; }
+  if (delivery.targets.length === before) { delivery.bag.push(kind); delivery.nextEncounter = time + .37; return; }
   delivery.encounterSerial++;
   for (const target of delivery.targets.slice(before)) {
     target.id += `-event-${delivery.encounterSerial}`;
     target.encounter += `-event-${delivery.encounterSerial}`;
   }
-  delivery.event = { moth: 'STATIC MOTH · align with the glowing chest', parcel: 'PARCEL TRAIN · aim at the first seal', crab: 'SIGN CRAB · climb to its cyan socket · laser repairs the sign', sorter: 'NIGHT SORTER · open three glowing drawers' }[kind];
+  delivery.event = { moth: 'Static moth: line up with its glowing chest', parcel: 'Parcel train: hit the first seal', crab: 'Sign crab: climb to its cyan socket', sorter: 'Night sorter: open three glowing drawers' }[kind];
+  delivery.prompted = true;
   delivery.nextEncounter = time + 15 + random() * 5;
   if (delivery.encounterSerial % 4 === 0 && !delivery.destination) {
-    delivery.district = Math.floor(delivery.encounterSerial / 4 - 1) % 3;
-    spawnDestination(delivery, players, time);
-    delivery.destination.shop = ['nightjar-radio', 'comet-coffee', 'moss-moon'][delivery.district];
-    delivery.restored = false; delivery.success = null;
+    delivery.district = delivery.deliveries % 3;
+    delivery.stopDue = true;
   }
 }
 function updateSorter(delivery, target, time, callbacks) {

@@ -16,7 +16,7 @@ const args = [
   ...(software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal'])
 ];
 
-const browser = await chromium.launch({ headless: true, args });
+const browser = await chromium.launch({ executablePath: process.env.LAB_CHROMIUM || undefined, headless: true, args });
 const reports = [];
 
 try {
@@ -56,9 +56,10 @@ try {
     await page.locator('button.practice').waitFor();
     await page.waitForFunction(() => !document.querySelector('button.practice').disabled);
 
-    await page.locator('#route-mode').selectOption('delivery');
-    await page.locator('#difficulty').selectOption('easy');
-    await page.locator('#lighting-preset').selectOption(preset);
+    await page.locator('.options summary').click();
+    await page.locator('#route-mode input[value="delivery"]').check();
+    await page.locator('#difficulty input[value="easy"]').check();
+    await page.locator(`#lighting-preset input[value="${preset}"]`).check();
 
     await page.screenshot({ path: path.join(shotsDir, `mail-menu-${name}.png`), fullPage: true });
 

@@ -153,7 +153,7 @@ test('real delivery peers keep host mail canonical across pause, recovery and re
   await context.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
   await context.route(/\/@id\/.*env\/dynamic\/public/, route => route.fulfill({
     contentType: 'application/javascript',
-    body: 'export const env = { PUBLIC_PEER_HOST: "127.0.0.1", PUBLIC_PEER_PORT: "9000", PUBLIC_PEER_PATH: "/", PUBLIC_PEER_SECURE: "false" };'
+    body: `export const env = { PUBLIC_PEER_HOST: "127.0.0.1", PUBLIC_PEER_PORT: "${process.env.SIGNAL_PORT || 9000}", PUBLIC_PEER_PATH: "/", PUBLIC_PEER_SECURE: "false" };`
   }));
 
   const host = await context.newPage();
@@ -169,7 +169,7 @@ test('real delivery peers keep host mail canonical across pause, recovery and re
     const code = await host.locator('.room-code').textContent();
     await guest.getByRole('button', { name: 'JOIN WITH CODE' }).click();
     await guest.getByLabel('ROOM PASSCODE').fill(code);
-    await guest.getByRole('button', { name: 'CONNECT & FLY' }).click();
+    await guest.getByRole('button', { name: 'Connect and fly' }).click();
     await expect(host.locator('.run-stats')).toBeVisible();
     await expect(guest.locator('.run-stats')).toBeVisible();
     await expect.poll(() => host.evaluate(() => Boolean(window.__deliveryEngine?.sim?.state?.delivery))).toBe(true);

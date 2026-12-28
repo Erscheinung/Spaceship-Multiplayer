@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { EventEmitter } from 'node:events';
+import { SHIPS } from '../src/lib/game/ships.js';
 import { flightSettings, SHIP_COLORS } from '../src/lib/game/settings.js';
 
 const source = readFileSync(new URL('../src/lib/net/PeerSession.js', import.meta.url), 'utf8')
@@ -12,7 +13,7 @@ const source = readFileSync(new URL('../src/lib/net/PeerSession.js', import.meta
 function setup() {
   const timers = new Map(); let id = 0;
   const schedule = (fn, delay) => { timers.set(++id, { fn, delay }); return id; };
-  const context = vm.createContext({ flightSettings, SHIP_COLORS, env: {},
+  const context = vm.createContext({ flightSettings, SHIP_COLORS, SHIPS, env: {},
     AbortSignal, Date, crypto, setTimeout: schedule, setInterval: schedule,
     clearTimeout: n => timers.delete(n), clearInterval: n => timers.delete(n),
     fetch: async () => ({ ok: true, json: async () => ({ iceServers: [] }) })
@@ -172,10 +173,10 @@ test('an active run only accepts a replacement from its original peer', () => {
   session.host = true; session.started = true; session.guestPeerId = 'original';
   const old = new EventEmitter(); old.open = true; old.close = () => old.emit('close');
   session.connection = old;
-  const stranger = new EventEmitter(); stranger.peer = 'stranger'; stranger.metadata = { game: 'neon-wing-city-v8' };
+  const stranger = new EventEmitter(); stranger.peer = 'stranger'; stranger.metadata = { game: 'neon-wing-city-v9' };
   session.acceptConnection(stranger);
   assert.equal(session.connection, old);
-  const replacement = new EventEmitter(); replacement.peer = 'original'; replacement.metadata = { game: 'neon-wing-city-v8' }; replacement.close = () => {};
+  const replacement = new EventEmitter(); replacement.peer = 'original'; replacement.metadata = { game: 'neon-wing-city-v9' }; replacement.close = () => {};
   session.acceptConnection(replacement);
   assert.equal(session.connection, replacement);
   assert.equal(session.recovering, true);
@@ -205,4 +206,21 @@ test('disposable streams use the non-retransmitted channel while controls stay r
   assert.equal(disposable.length, 1); assert.equal(disposable[0].type, 'input');
   assert.deepEqual(reliable.map(m => m.type), ['pause', 'snapshot']);
   session.destroy();
+});
+
+test('the guest ship travels with the join and can change with a replay request', () => {
+  const { session } = setup(); session.host = true;
+  const guest = new EventEmitter(); guest.peer = 'g'; guest.metadata = { game: 'neon-wing-city-v9', color: 'gold', ship: 'manta' }; guest.close = () => {};
+  session.acceptConnection(guest);
+  assert.equal(session.settings.ships[1], 'manta'); assert.equal(session.settings.colors[1], 'gold');
+  session.destroy();
+
+  const second = setup().session; second.host = true; second.started = true; const asked = [];
+  second.connection = { open: true, dataChannel: { bufferedAmount: 0 }, send() {}, close() {} }; second.events.replayRequest = ship => asked.push(ship);
+  second.receive({ type: 'replay-request', sequence: 1, requestId: 1, ship: 'swallowtail' });
+  second.receive({ type: 'replay-request', sequence: 2, requestId: 2, ship: '__proto__' });
+  assert.deepEqual(asked, ['swallowtail', null]); second.destroy();
+
+  const sent = [], client = setup().session; client.connection = { open: true, dataChannel: { bufferedAmount: 0 }, send: m => sent.push(m), close() {} };
+  client.requestReplay('manta'); assert.equal(sent[0].ship, 'manta'); client.destroy();
 });

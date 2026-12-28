@@ -1,21 +1,52 @@
-# Afterlight Skyway visual direction
+# Neon Wing visual direction
 
-An inhabited orbital city seen from a little independent courier ship, with NEON WING’s cool painted surfaces and luminous courier-street accents. The city should feel like a place with businesses, routines and history. The visual target is illustrated architecture with material depth and intentional detail, rather than a collection of random colored boxes.
+Hand-painted anime skies, real architecture and one small courier ship. Everything should look like a frame from an illustrated film that happens to run at 60 fps. The approved paintings are in [`concepts/`](concepts); compare every visual change with them, side by side.
 
-The Gemini concepts in the user's local Sunset Town `docs/concept` directory informed the approach: `city-old-town-street-gemini-2026-11-04.png` for occupied windows and layered storefronts, `texture-swatches-gemini-2026-11-03.png` for restrained material wear, and `city-docks-dusk-gemini-2026-11-06.jpg` for cool evening atmosphere with warm working lights. These are reference images, not shipped game assets.
+## Two worlds
 
-Buildings combine plaster and selected masonry, substantial cornices, shop plinths, inset framed panes, timber, striped awnings and small balcony planters. The local business kit has eight original illustrated fascias: Afterlight Post, Comet Coffee, Nightjar Radio, Moss & Moon, Ring Road Repairs, Blue Hour Books, Lunar Noodle Club and The Starling Hotel. Their pictograms, typography, pinstripes and short lines are composed into [one 512 × 512 atlas](screenshots/graphics-storefronts.png). Existing travel posters remain part of the city's identity.
+**Hanging Postlands** ([day](concepts/postlands-day.jpg), [night](concepts/postlands-night.jpg)) is a postal town built on floating stone. A pale marble viaduct with brass rails runs above a sea of cloud. Stacked houses, wisteria, umbrella pines and cherry trees grow on islands joined by red footbridges. The feeling is height, air and light.
 
-The near city is built from individual properties rather than a single long repeated slab. Six construction families combine different forms and materials: brick bay-window houses with iron balconies, indigo timber noodle shops with counters/lanterns/noren, honey-stone arcades, glazed teal ceramic cafés, shuttered rose townhouses, and sage workshops. Heights, setbacks, opening shapes, frontage depth, framing and roof construction change together. Avoid a common end-wall template with a different roof attached. Large, readable differences in construction take priority over dense decorative geometry.
+**Lantern Circuit** ([day](concepts/lantern-day.jpg), [night](concepts/lantern-night.jpg)) is a market street under an orbital ring. Stone arcades, trams, striped stalls and paper lanterns crowd wet cobbles that mirror every light. The feeling is warmth, crowds and shelter.
 
-Ships retain their clear delta silhouette and pilot colors, with bevelled hull edges, clean panel seams, wing trim, a reflective framed canopy, engine mouths and an asymmetric courier marking. Keep wear restrained on the ship so it remains the visual focus.
+They must never read as one city with two palettes. Postlands is open below and beside the road; Lantern encloses it.
 
-The material kit in `surfaces.js` uses a [shared illustrated sixteen-surface atlas](texture-assets.md) for plaster, masonry, timber, paving, roofs, ceramics and fabric, alongside window, lamp, painted metal and fascia finishes. The palette coordinates ivory, rose, teal, sage and deep indigo, with cyan, coral and violet reserved for readable neon signs and small fixtures. Broad painted plaster and smooth midnight-teal asphalt stay quiet; ceramics, roofs and timber retain stronger construction patterns. Compress atlas contrast by material rather than washing every surface in grain or multiplying earthy albedo into the scene. Keep the six construction families distinct through silhouette, joinery and openings. Face coordinates are captured before merging; road coordinates follow absolute route distance. Correct colour conversion, padded cells, isolated mip levels and metric scale are required so the surfaces retain their character without distant shimmer or unrelated tile colours bleeding together.
+## Three ships
 
-Surface variety comes from authored timber, quiet plaster, glazed ceramic, stone, roofs and cloth. The Messenger reference (https://messenger.abeto.co/) informs the cohesive teal/ivory color relationships, broad tonal shapes and intentional surface detail; its assets are not copied. Texture detail must support the architecture without competing with it. Smooth road surfaces should reveal clear ship and building shadows. A shared 1024 × 1024 GPU atlas replaces those structural surface patterns; no additional fullscreen pass or individual light is needed. Impact effects use short radial sparks rather than expanding wire spheres that could be mistaken for solid hazards.
+Each ship is recognisable from behind, at 50 pixels wide, at night.
 
-Lighting defaults to the **device's local civil clock**, including its timezone/DST rules. Dawn is centered on 06:00 and dusk on 18:00 with gradual blue-hour/golden transitions. Auto, Dawn, Day, Golden hour and Night are available in the terminal and pause panel; a saved override is cosmetic and local to each pilot. This is an art-directed clock cycle, not astronomical sunrise/sunset: latitude, season and geolocation are not inferred from a timezone. Different-zone multiplayer pilots may see different skies; simulation and network time are unaffected. Production lighting refreshes once per second and catches up after tab suspension.
+| Ship | Painting | Reads as | Signature |
+| --- | --- | --- | --- |
+| Swallowtail | [port](concepts/postlands-ship.jpg) | pearl gull wings, forked tail, cyan turbines | Swallow Dash: barrel roll |
+| Kestrel Express | [port](concepts/lantern-ship.jpg) | coral cargo shell, amber thrusters, tail feathers | Mail Call: feathers fan, letters fly in |
+| Manta | [port](concepts/manta-ship.jpg) | indigo hull, scalloped copper wings, one violet ring | Tidal Wave: light runs to the wingtips |
 
-A single sky sphere supplies a sun disk, halo and restrained angular rays; the opposite moon and sparse stars appear at night. These are sky radiance, not volumetric shafts between buildings. Architecture naturally occludes them. One directional shadow light and the existing hemisphere/bloom/FXAA pipeline remain; night windows and lanterns use emissive surfaces, not individual lights.
+## Rules
 
-Keep the existing resolution cap, shadow map size, instance counts and rolling updates. Sign and material atlases are shared with scene-level ownership and disposed when the last scene closes; late image completion must not revive disposed textures. Other materials/geometry keep their existing object ownership. Do not add per-frame textures, extra fullscreen effects or individual window lights. Continuous ground must follow the sampled road frame through turns, hills and banks, covering visible gaps between properties. Validate actual gameplay and inspect day, golden-hour, dawn, night and portrait captures; measure against the previous renderer on the same device. Software WebGL establishes correctness and relative cost, not phone/Safari GPU performance.
+- Colour has jobs. Amber lamps are targets, cyan and coral gems are upgrades, the cyan road line is the route, and neon pink in the interface is the one thing to press.
+- Neon is an accent: shop signs, the route line, engines. It earns its brightness by sitting in a painted world.
+- Large shapes first. Vary silhouettes and construction before adding small props, and leave stretches of open sky or plain wall so the busy places matter.
+- Arrange a designed kit. Random variation and repeated blocks are not a finish.
+- Obstacles share the town's architecture but keep simple, honest silhouettes that match their collision boxes. They never fade or vanish.
+- Judge the result in motion: through boost and turns, on portrait and desktop, by day and night.
+
+## Interface
+
+The world is the menu. The chosen ship hovers at the real start line of the chosen world; the words float over a dusk gradient, and launching only moves the camera. No cards or panels over the scene, except settings and pause, which use night-sky ink glass.
+
+White lettering, the cyan route line for what is selected, and one neon shop sign per screen: the thing to press, pink tube on plum. Settings are plain text with the same cyan line, never dropdowns. The mark is the original bow-tie, bent from a pink and a cyan tube. RocknRoll One for names and numbers, Zen Maru Gothic for everything else, sentence case throughout. In flight the centre of the screen belongs to the world.
+
+## Light
+
+The sky follows the device's local clock (dawn at 06:00, dusk at 18:00) or a chosen preset. One directional light casts shadows. Windows, lanterns and wet reflections are painted into materials, never separate lights.
+
+## Frame budget
+
+Whole frame: at most 110 draw calls and 170k triangles on desktop, 75 and 90k on phones. Every shader is compiled and every prop pooled before the Fly button appears; nothing is built, compiled or allocated during flight. The [module contract](world-contract.md) has the details, and `scripts/benchmark-flight.mjs` measures a full lap.
+
+Earlier art direction (Afterlight Skyway, November 2026) and its measurements remain in git history and [graphics-validation.md](graphics-validation.md).
+
+## Motion
+
+Even frames matter more than many frames. `createFramePacer` in `quality.js` draws on an exact fraction of the screen's refresh (60 fps at 60, 120 and 240 Hz). Judge smoothness by the spread between drawn frames, not by the average.
+
+On phones the whole lower left steers and the ring comes to the thumb; it never asks the thumb to find it. Under boost the camera keeps pace, so speed never shrinks the ship.

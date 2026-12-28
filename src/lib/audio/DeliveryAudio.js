@@ -2,13 +2,17 @@
 // No timers: suspension cancels pending tones on pause, blur and replay.
 export class DeliveryAudio {
   constructor() { this.context = null; this.voices = new Set(); }
-  unlock() {
+  // Opening an audio device can block for tens of milliseconds, so do it while
+  // the menu is still loading. The launch gesture then only has to resume it.
+  prepare() {
     try {
       const Context = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-      if (!Context) return;
-      this.context ??= new Context();
-      void this.context.resume().catch(() => {});
+      if (Context) this.context ??= new Context();
     } catch { /* Audio is optional, including restricted mobile contexts. */ }
+  }
+  unlock() {
+    this.prepare();
+    try { void this.context?.resume().catch(() => {}); } catch { /* Audio is optional, including restricted mobile contexts. */ }
   }
   play(kind, variation = 0) {
     const context = this.context;

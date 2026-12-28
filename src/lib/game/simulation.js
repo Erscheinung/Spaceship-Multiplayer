@@ -1,5 +1,6 @@
 import { DIFFICULTIES, flightSettings } from './settings.js';
-import { cityObstacles, hitsBuilding, courseFrame, FLIGHT_SPEED } from './course.js';
+import { shipSpec, advanceAbility, abilityActive, magnetReach, WAVE_RADIUS } from './ships.js';
+import { cityObstacles, hitsBuilding, courseFrame, BEND_DRIFT, FLIGHT_SPEED } from './course.js';
 import { advanceDelivery, clearEncounterAnchor, forwardSightlineClear, deliverySightlineClear, collectDelivery, createDeliveryState, deliveryAimTargets, finishDelivery, hitDeliveryTargets } from './delivery.js';
 export const BOUNDS = { x: 13, zMin: -12, zMax: 13 };
 export const STEP = 1 / 60;
@@ -63,26 +64,33 @@ function sweptRockContact(playerStart, playerEnd, rockStart, rockEnd, rockRadius
   };
   return sweptDistance(start, end, { x: 0, y: 0, z: 0 }) <= 1;
 }
-const player = (id, active) => ({ id, active, x: id ? 4 : -4, z: 8, y: 0, vy: 0, vx: 0, boost: 0, travel: 0, hp: 5, rate: 0, spread: 0, cooldown: 0, invulnerable: 2 });
+const player = (id, active, ship) => ({ id, active, ship, charge: 1, ability: 0, abilityDir: 0, x: id ? 4 : -4, z: 8, y: 0, vy: 0, vx: 0, boost: 0, travel: 0, hp: 5, rate: 0, spread: 0, cooldown: 0, invulnerable: 2 });
 
 // Shared movement for authoritative steps and guest visual prediction.
 export function advanceFlight(p, input, dt, time) {
-  const length = Math.max(1, Math.hypot(input.x, input.z));
-  const target = input.turbo ? BOOST_SPEED : input.cruise ? CRUISE_SPEED : input.boost ? 25 : 0;
+  const spec = shipSpec(p), length = Math.max(1, Math.hypot(input.x, input.z));
+  advanceAbility(p, input, dt);
+  const target = input.turbo ? spec.boost : input.cruise ? CRUISE_SPEED : input.boost ? 25 : 0;
   p.boost += (target - p.boost) * (1 - Math.exp(-dt * (target > 0 ? 2.4 : 1.1)));
   const speed = p.boost;
   p.travel += speed * dt;
   const curve = courseFrame(time * FLIGHT_SPEED - p.z).curvature;
-  const drift = -curve * (FLIGHT_SPEED + speed) ** 2 * .16;
-  p.vx += (input.x / length * 12 + drift - p.vx) * (1 - Math.exp(-dt * 10));
+  const rolling = abilityActive(p, 'swallowtail');
+  let sideways = input.x / length * spec.steer - curve * (FLIGHT_SPEED + speed) ** 2 * BEND_DRIFT;
+  if (rolling && p.abilityDir) sideways = p.abilityDir * 30;
+  // The world edge is a cushion of rising air, not an invisible wall: outward
+  // motion fades across the last few metres and the ship is eased back.
+  const edge = clamp((Math.abs(p.x) - 10.5) / (BOUNDS.x - 10.5), 0, 1), out = Math.sign(p.x);
+  if (sideways * out > 0) sideways *= 1 - edge;
+  sideways -= out * edge * edge * 7;
+  p.vx += (sideways - p.vx) * (1 - Math.exp(-dt * (rolling ? 16 : spec.response)));
   p.x += p.vx * dt;
-  const boundary = Math.abs(p.x) > BOUNDS.x;
-  if (boundary) { p.x = Math.sign(p.x) * (BOUNDS.x - .15); p.vx *= -.4; p.boost *= .75; }
+  if (Math.abs(p.x) > BOUNDS.x) { p.x = out * BOUNDS.x; p.vx = 0; }
   p.z = clamp(p.z + input.z / length * 11 * dt - speed * dt, BOUNDS.zMin - p.travel, BOUNDS.zMax - p.travel);
-  p.vy += ((input.lift ? 10 : -6) - p.vy) * (1 - Math.exp(-dt * 3.5));
+  const vertical = rolling && !p.abilityDir ? 17 : input.lift ? spec.climb : -spec.sink;
+  p.vy += (vertical - p.vy) * (1 - Math.exp(-dt * (rolling ? 12 : 3.5)));
   p.y = clamp(p.y + p.vy * dt, 0, 28);
   if (p.y === 0 || p.y === 28) p.vy = 0;
-  return boundary;
 }
 
 // This module has no browser dependencies. Only the host advances it.
@@ -93,19 +101,19 @@ export class Simulation {
     this.random = random; this.nextId = 1; this.spawnClock = 0;
     this.cleanFlight = [0, 0];
     this.inputs = [{ x: 0, z: 0 }, { x: 0, z: 0 }];
-    this.state = { settings: this.settings, time: 0, score: 0, wave: 1, over: false, players: [player(0, true), player(1, !solo)], rocks: [], bullets: [], pickups: [], effects: [], obstacles: cityObstacles(0), delivery: this.settings.mode === 'delivery' ? createDeliveryState(solo) : null };
+    this.state = { settings: this.settings, time: 0, score: 0, wave: 1, over: false, players: [player(0, true, this.settings.ships[0]), player(1, !solo, this.settings.ships[1])], rocks: [], bullets: [], pickups: [], effects: [], obstacles: cityObstacles(0, undefined, this.settings.world), delivery: this.settings.mode === 'delivery' ? createDeliveryState(solo, this.settings.world) : null };
   }
   setInput(id, input) {
     if (!this.inputs[id] || !input || !Number.isFinite(input.x) || !Number.isFinite(input.z)) return;
     const length = Math.max(1, Math.hypot(input.x, input.z));
-    this.inputs[id] = { x: input.x / length, z: input.z / length, boost: input.boost === true, turbo: input.turbo === true, cruise: input.cruise === true, lift: input.lift === true };
+    this.inputs[id] = { x: input.x / length, z: input.z / length, boost: input.boost === true, turbo: input.turbo === true, cruise: input.cruise === true, lift: input.lift === true, ability: input.ability === true };
   }
   spawnRock() {
     if (this.state.rocks.length >= 60) return;
     const pilots = this.state.players.filter(p => p.active && p.hp > 0);
     const pilot = pilots[Math.floor(this.random() * pilots.length)] ?? this.state.players[0];
     const r = 0.65 + this.random() * 0.85;
-    const anchor = clearEncounterAnchor(pilot, this.state.time, 65, clamp(pilot.x + (this.random() - .5) * 12, -11, 11), clamp(pilot.y + (this.random() - .5) * 5, 0, 26), { padding: r });
+    const anchor = clearEncounterAnchor(pilot, this.state.time, 65, clamp(pilot.x + (this.random() - .5) * 12, -11, 11), clamp(pilot.y + (this.random() - .5) * 5, 0, 26), { padding: r, world: this.settings.world });
     if (!anchor) return;
     this.state.rocks.push({ id: this.nextId++, x: anchor.x, z: pilot.z - anchor.approach, y: anchor.y, r,
       hp: Math.ceil(r * 2), speed: (5 + Math.min(this.state.wave, 12) * .75 + this.random() * 2) * this.difficulty.speed,
@@ -117,7 +125,7 @@ export class Simulation {
     if (s.over) return;
     const hullBefore = s.players.map(p => p.hp);
     const positionsBefore = s.players.map(p => ({ x: p.x, y: p.y ?? 0, z: p.z }));
-    s.time += dt; s.obstacles = cityObstacles(s.time, s.players.filter(p => p.active && p.hp > 0)); s.wave = 1 + Math.floor(s.time / 25);
+    s.time += dt; s.obstacles = cityObstacles(s.time, s.players.filter(p => p.active && p.hp > 0), this.settings.world); s.wave = 1 + Math.floor(s.time / 25);
     let deliveryMotion = null;
     const deliveryCallbacks = { random: this.random, score: points => { s.score += points; }, effect: (x, z, color, y) => this.burst(x, z, color, y) };
     if (s.delivery) deliveryMotion = advanceDelivery(s.delivery, { time: s.time, dt, players: s.players, callbacks: deliveryCallbacks });
@@ -129,11 +137,8 @@ export class Simulation {
     for (const p of s.players) {
       if (!p.active || p.hp <= 0) continue;
       const input = this.inputs[p.id];
-      const boundary = advanceFlight(p, input, dt, s.time);
-      if (boundary && p.invulnerable <= 0) {
-        p.hp = this.solo ? 5 : Math.max(0, p.hp - this.difficulty.damage); p.invulnerable = 1.5;
-        this.burst(p.x, p.z, p.id ? 'magenta' : 'cyan', p.y);
-      }
+      advanceFlight(p, input, dt, s.time);
+      if (abilityActive(p, 'swallowtail')) p.invulnerable = Math.max(p.invulnerable, p.ability + .1);
       p.invulnerable = Math.max(0, p.invulnerable - dt); p.cooldown -= dt;
       // Encounter work gets first refusal; everyday orbs fill the space
       // between tells. Both candidates obey forward and city visibility.
@@ -143,7 +148,9 @@ export class Simulation {
         const direction = this.difficulty.aim && target ? { x: target.x-p.x, y: (target.y ?? 0)-p.y, z: target.z-p.z } : { x:0, y:0, z:-1 };
         const length = Math.max(.001, Math.hypot(direction.x,direction.y,direction.z));
         const nx = direction.x / length, ny = direction.y / length, nz = direction.z / length;
-        const count = 1 + p.spread * 2;
+        // Manta waves trade the fan for one broad crest that keeps travelling.
+        const wave = abilityActive(p, 'manta');
+        const count = wave ? 1 : 1 + p.spread * 2;
         for (let i = 0; i < count; i++) {
           const a = (i - (count - 1) / 2) * .14;
           const vx = nx, vz = nz;
@@ -151,7 +158,7 @@ export class Simulation {
           // from inside the hull, especially while the pilot is boosting.
           const spawnAhead = 1.7;
           s.bullets.push({ id:this.nextId++, owner:p.id, x:p.x + nx * spawnAhead, y:p.y + ny * spawnAhead, z:p.z + nz * spawnAhead,
-            vx:(vx*Math.cos(a)-vz*Math.sin(a))*46, vy:ny*46, vz:(vx*Math.sin(a)+vz*Math.cos(a))*46-p.boost, life:2 });
+            vx:(vx*Math.cos(a)-vz*Math.sin(a))*46, vy:ny*46, vz:(vx*Math.sin(a)+vz*Math.cos(a))*46-p.boost, life:2, ...(wave ? { wave: true, r: WAVE_RADIUS, struck: [] } : {}) });
         }
       }
     }
@@ -166,14 +173,14 @@ export class Simulation {
         const start = bulletsBefore.get(b.id) ?? b;
         const relativeStart = { x: start.x - rocksBefore[index].x, y: start.y - rocksBefore[index].y, z: start.z - rocksBefore[index].z };
         const relativeEnd = { x: b.x - r.x, y: (b.y ?? 0) - (r.y ?? 0), z: b.z - r.z };
-        if (r.hp <= 0 || sweptDistance(relativeStart, relativeEnd, { x: 0, y: 0, z: 0 }) > r.r + .25) continue;
-        r.hp--; b.life = 0;
+        if (r.hp <= 0 || sweptDistance(relativeStart, relativeEnd, { x: 0, y: 0, z: 0 }) > r.r + (b.r ?? .25) || b.struck?.includes(r.id)) continue;
+        if (b.wave) { r.hp = Math.max(0, r.hp - 2); b.struck.push(r.id); } else { r.hp--; b.life = 0; }
         if (r.hp > 0) this.burst(r.x, r.z, 'orange', r.y);
         if (r.hp <= 0) {
           s.score += 100; this.burst(r.x, r.z, 'orange', r.y);
           if (this.random() < 0.42) s.pickups.push({ id: this.nextId++, x: r.x, y: r.y ?? 0, z: r.z, type: this.random() < 0.5 ? 'rate' : 'spread', life: 16 });
         }
-        break;
+        if (!b.wave) break;
       }
     }
     if (s.delivery) {
@@ -204,8 +211,8 @@ export class Simulation {
         if (drop.life <= 0) continue;
         const d = distance(p, drop);
         const crossed = sweptDistance(positionsBefore[p.id], p, drop) <= pickupRadius;
-        if (d < 5) {
-          const pull = 1 - Math.exp(-dt * 4);
+        if (d < magnetReach(p)) {
+          const pull = 1 - Math.exp(-dt * (abilityActive(p, 'kestrel') ? 11 : 4));
           drop.x += (p.x - drop.x) * pull; drop.z += (p.z - drop.z) * pull; drop.y = (drop.y ?? 0) + (p.y - (drop.y ?? 0)) * pull;
         }
         if (crossed || distance(p, drop) <= pickupRadius) { p[drop.type] = Math.min(drop.type === 'rate' ? 8 : 2, p[drop.type] + 1); drop.life = 0; this.burst(drop.x, drop.z, 'cyan', drop.y); }
@@ -229,7 +236,10 @@ export class Simulation {
       }
     }
     const allPilotsLost = s.players.every(p => !p.active || p.hp <= 0);
-    s.over = s.delivery ? finishDelivery(s.delivery, { time: s.time, allPilotsLost }) : allPilotsLost;
+    s.over = s.delivery ? finishDelivery(s.delivery, { time: s.time, players: s.players, allPilotsLost }) : allPilotsLost;
   }
+  // The HUD never reads entities; cloning hundreds of them ten times a second
+  // only made garbage.
+  hudSnapshot() { const { rocks, bullets, pickups, effects, obstacles, ...hud } = this.state; return structuredClone(hud); }
   snapshot() { return structuredClone(this.state); }
 }

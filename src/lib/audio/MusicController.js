@@ -1,5 +1,5 @@
-const DEFAULT_SRC = '/audio/in-search-of-something-more.ogg';
-const FALLBACK_SRC = '/audio/in-search-of-something-more.m4a';
+const DEFAULT_SRC = 'audio/in-search-of-something-more.ogg';
+const FALLBACK_SRC = 'audio/in-search-of-something-more.m4a';
 const MUTE_KEY = 'neon-wing:music-muted';
 
 function browserStorage() {

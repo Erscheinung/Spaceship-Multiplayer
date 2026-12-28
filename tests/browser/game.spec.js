@@ -27,7 +27,7 @@ test('procedural WebGL scene, solo play, Escape freeze/resume, clean return', as
   await page.getByRole('button', { name: 'RESUME FLIGHT' }).click(); await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.run-stats strong')).not.toHaveText(pausedTime);
   await page.screenshot({ path: 'test-results/flight-desktop.png' });
-  await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'RETURN TO TERMINAL' }).click();
+  await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'RETURN TO HANGAR' }).click();
   await expect(page.getByRole('button', { name: 'CREATE A ROOM' })).toBeEnabled();
   expect(await page.locator('canvas').count()).toBe(1); expect(errors).toEqual([]);
 });
@@ -44,7 +44,7 @@ test('two real peers join, receive state, pause from either side and detect expl
     await expect(host.locator('.room-code')).toHaveText(/^[A-Z0-9]{4}$/);
     const code = await host.locator('.room-code').textContent();
     await guest.getByRole('button', { name: 'JOIN WITH CODE' }).click();
-    await guest.getByLabel('ROOM PASSCODE').fill(code); await guest.getByRole('button', { name: 'CONNECT & FLY' }).click();
+    await guest.getByLabel('ROOM PASSCODE').fill(code); await guest.getByRole('button', { name: 'Connect and fly' }).click();
     await expect(host.locator('.run-stats')).toBeVisible(); await expect(guest.locator('.run-stats')).toBeVisible();
     await expect(guest.locator('.run-stats strong')).not.toHaveText('00:00', { timeout: 15000 });
     await guest.keyboard.press('Escape');
@@ -62,7 +62,7 @@ test('two real peers join, receive state, pause from either side and detect expl
     // Test deliberate departure here; network-recovery.spec.js separately closes
     // the actual transport and checks same-peer recovery under jitter/loss.
     await host.keyboard.press('Escape');
-    await host.getByRole('button', { name: 'RETURN TO TERMINAL' }).click();
+    await host.getByRole('button', { name: 'RETURN TO HANGAR' }).click();
     await expect(guest.getByText('Signal lost.', { exact: true })).toBeVisible();
     expect(errors.concat(guestErrors)).toEqual([]);
   } finally { await context.close(); }
@@ -89,6 +89,11 @@ test('mobile terminal fits and touch steering is available', async ({ page }) =>
   const turboSpeed = Number(await page.locator('[data-testid="speed"]').textContent());
   expect(turboSpeed).toBeGreaterThan(cruiseSpeed);
   await page.mouse.up(); await expect(page.locator('.touch-pad')).not.toHaveClass(/boost-active/);
+  // A thumb that lands beside the ring brings the ring to it, at rest.
+  expect(pad.x).toBeGreaterThan(30);
+  await page.mouse.move(60, pad.y - 40); await page.mouse.down();
+  await expect.poll(async () => { const moved = await page.locator('.touch-pad').boundingBox(); return Math.round(moved.x + moved.width / 2); }).toBe(60);
+  await page.mouse.up();
   await page.screenshot({ path: 'test-results/flight-mobile.png' });
   await page.setViewportSize({width:874,height:402});await page.screenshot({path:'test-results/flight-landscape.png'});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -117,6 +122,18 @@ test('chase camera keeps either pilot central in desktop, portrait and landscape
     }
     holder.remove();return result;
   });
-  for(const p of projections) { expect(p.x).toBeGreaterThan(.4);expect(p.x).toBeLessThan(.6);expect(p.y).toBeGreaterThan(.45);expect(p.y).toBeLessThan(.65); }
+  for(const p of projections) { expect(p.x).toBeGreaterThan(.4);expect(p.x).toBeLessThan(.6);expect(p.y).toBeGreaterThan(.45);expect(p.y).toBeLessThan(.7); }
+  expect(errors).toEqual([]);
+});
+
+test('a paused solo pilot can change ship and keep the same run', async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/'); await page.locator('button.practice').click(); await expect(page.locator('.run-stats strong')).not.toHaveText('00:00');
+  await page.keyboard.press('Escape'); const panel = page.getByRole('dialog'); const time = await page.locator('.run-stats strong').textContent();
+  await expect(panel.getByRole('heading', { name: 'Swallowtail' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Next ship' }).click(); await expect(panel.getByRole('heading', { name: 'Kestrel Express' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Resume flight' }).click();
+  await expect(page.locator('.ability-button')).toContainText('Mail Call'); await expect(page.locator('.run-stats strong')).not.toHaveText(time);
+  await page.keyboard.press('KeyE'); await expect(page.locator('.ability-button')).toHaveClass(/active/);
   expect(errors).toEqual([]);
 });

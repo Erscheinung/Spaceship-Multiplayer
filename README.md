@@ -1,16 +1,27 @@
 # NEON WING
 
-A two-player illustrated courier flight game built with **SvelteKit + pure Three.js + PeerJS**. Recover the lost night mail and bring Nightjar Radio back to life, or choose the original endless survival flight. Follow a banking chase camera along an elevated skyway with hairpins, climbs and descending bends.
+Fly a courier ship through painted cities above the clouds, alone or with a friend. Pick a ship, pick a world, break runaway lamps, rescue lost mail and deliver it. Built with **SvelteKit + Three.js + PeerJS**; it runs in the browser on desktop and phone.
 
-The illustrated direction reinterprets the outlined architecture and street-level composition of [Messenger by Abeto](https://messenger.abeto.co). All geometry is original and generated in JavaScript; no Blender, downloaded models, or copied reference assets. A bundled illustrated material atlas supplies tactile timber, masonry, ceramics, plaster, roofs, cloth and paving; its [source and generation prompt](docs/texture-assets.md) are included. The licensed soundtrack is credited below.
+| World | |
+| --- | --- |
+| **Hanging Postlands** | A marble viaduct between floating towns, wisteria and cherry trees over a sea of cloud |
+| **Lantern Circuit** | A market street of trams, stalls and paper lanterns on wet cobbles, under an orbital ring |
 
-## Live preview
+| Ship | Ability (recharges by itself) |
+| --- | --- |
+| **Swallowtail**, agile courier | **Swallow Dash**: barrel-roll the way you steer; nothing can touch you mid-roll |
+| **Kestrel Express**, mail hauler | **Mail Call**: letters and upgrades nearby fly to you |
+| **Manta**, long glider | **Tidal Wave**: shots become wide waves that sweep through groups |
 
-[![Animated Neon Wing landing page preview](docs/screenshots/neon-wing-home.gif)](https://spaceship-multiplayer.vercel.app)
+Swipe (or use the arrows) to change ship in the hangar and again on every results screen. All models are built in code; the painted texture sheets are original to this project.
 
-<p align="center"><a href="https://spaceship-multiplayer.vercel.app"><strong>▶ Play Neon Wing live</strong></a></p>
+![The hangar: Swallowtail hovering over the Hanging Postlands](docs/screenshots/hangar.jpg)
 
-The preview is captured from the deployed home page, including the ships moving through the background. [Open the static screenshot fallback](docs/screenshots/neon-wing-home.png) if your Markdown viewer does not animate GIFs.
+| Hanging Postlands | Lantern Circuit |
+| --- | --- |
+| ![Flying between floating towns](docs/screenshots/hanging-postlands.jpg) | ![Mail Call over the night market](docs/screenshots/lantern-circuit.jpg) |
+
+**[Play Neon Wing](https://spaceship-multiplayer.vercel.app)**
 
 ## Run locally
 
@@ -21,7 +32,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173**. Press **Space** in the terminal, tap the pulsing **Tap to start** prompt on a phone, or choose **Solo practice** for an offline run, or **Create a room** and share the four-character code with a second browser/device. The second player chooses **Join with code**. The run starts automatically when the second pilot connects. No accounts or server setup are required for normal play; multiplayer uses the public PeerJS signaling service and requires internet access.
+Open **http://localhost:5173**, pick a ship and world, and press **Fly solo**. Or choose **Create a room** and share the four-character code; the other pilot uses **Join with code**.
 
 For two devices on the same Wi-Fi, open the Network URL printed by Vite on the second device. For routine co-op testing, use two windows side by side: hiding a game tab or changing window focus requests a synchronized pause, so both pilots may need to resume. Chromium, Firefox, and Safari with WebGL2 and WebRTC enabled are the intended targets; only Chromium is automated here.
 
@@ -29,15 +40,17 @@ For two devices on the same Wi-Fi, open the Network URL printed by Vite on the s
 
 The terminal defaults to **City encounters**, an endless solo courier route. Four shuffled encounters recur with quiet stretches: unfolding Static Moths, domino Parcel Trains, repairable Sign Crabs and a three-drawer Night Sorter. Each bag contains all four before repeating. Co-op retains the shared 90-second Lost Night Mail route. The host chooses the route and difficulty. **Endless skyway** keeps the original rocks, upgrades and scaling survival loop.
 
-Static Moths open their broad wings to expose stolen bulbs; line up with the chest when it opens. The Runaway Parcel Train carries a chain of wax seals: release the leading seal to start the domino sequence. The Sign Crab opens a repair socket above the safe low line; climb toward it for an optional repair reward. Weapons remain forward-facing. Collected letters and bulbs fill a small mail rack behind the ship and the address slip shows the shared tally.
+Static Moths open their broad wings to expose stolen bulbs; line up with the chest when it opens. The Runaway Parcel Train carries a chain of wax seals: release the leading seal to start the domino sequence. The Sign Crab opens a repair socket above the safe low line; climb toward it for an optional repair reward. Weapons remain forward-facing. Collected letters and bulbs fly to the ship, and the tally sits at the top of the screen.
 
-During the final approach, follow the chevrons and fly through Nightjar Radio’s generous mailbox bracket. Delivering recovered mail restores the named shop’s sign, opens its aerial and lights its windows; an original postcard marks a successful arrival. Missing the mail or destination offers a retry. Solo hull stays unlimited. Pause and connection recovery hold the route clock; replay begins with an empty rack. Solo deliveries rotate through Nightjar Radio, Comet Coffee and Moss & Moon, each with its own roof emblem and restored windows/sign. Three collectible postcards persist on this device and appear in the pause panel; storage failure never stops play. Deliveries do not end solo flight. The floating cargo rack has been removed, and phone encounter guidance sits above the flight view. Full new district street kits and two-socket cooperative puzzles remain future work. Road towers, poles and gates keep their deterministic positions throughout encounters. Placement checks the curved world view and a short projected approach; blocked encounters wait and retry rather than removing buildings. Continuous forward lasers and frequent amber orbs run alongside courier events, including finite co-op routes. Assisted fire prioritizes a visible open courier target, then a visible orb; otherwise it fires straight. Brutal remains unassisted. Orb kills award score and can drop upgrades; repaired Sign Crabs now release a collectible bulb. Both pilots must reload for protocol `neon-wing-city-v8`.
+On the final approach a post stop hangs over the route: a balloon mail-barge in the Postlands, the night-post tram in Lantern Circuit. Fly through its hoop with recovered mail and it lights up, and an original postcard marks the arrival. Missing the mail or the hoop offers a retry. Solo hull stays unlimited. Pause and connection recovery hold the route clock; a replay starts with no mail. Solo deliveries rotate through Nightjar Radio, Comet Coffee and Moss & Moon, each with its own painted sign. Three collectible postcards persist on this device and appear in the pause panel; storage failure never stops play. Deliveries do not end solo flight. Phone encounter guidance sits above the flight view. Road towers, poles and gates keep their deterministic positions throughout encounters. Placement checks the curved world view and a short projected approach; blocked encounters wait and retry rather than removing buildings. Continuous forward lasers and frequent amber orbs run alongside courier events, including finite co-op routes. Assisted fire prioritizes a visible open courier target, then a visible orb; otherwise it fires straight. Brutal remains unassisted. Orb kills award score and can drop upgrades; repaired Sign Crabs now release a collectible bulb. Both pilots must reload for protocol `neon-wing-city-v9`.
 
 The music mute switch also silences the original synthesized release, collection and delivery motifs. Reduced motion keeps interaction cues while reducing decorative movement.
 
 | Action | Control |
 | --- | --- |
-| Start solo | Space in the main terminal or tap the pulsing prompt |
+| Change ship | Swipe, arrow buttons or ← → in the hangar and on the results screen |
+| Change world | Tap its name, or ↑ ↓ in the hangar |
+| Ability | E, or the round ability button |
 | Steer | WASD or arrow keys; A/D bank into turns |
 | Boost | Hold Shift; release to coast back to cruise |
 | Climb | Hold Space; release for a smooth descent |
@@ -112,7 +125,7 @@ Host browser ←──── direct WebRTC data channel ────→ Guest br
   20 Hz snapshots ────────────────────────────────→ predicted guest movement
 ```
 
-The four-character uppercase alphanumeric room code **is the host's Peer ID**. Code collisions retry up to eight times. A host accepts one guest with the matching protocol version (`neon-wing-city-v8`, incompatible with earlier builds) and rejects additional connections. Four characters are intended for casual invitations, not private authenticated sessions.
+The four-character uppercase alphanumeric room code **is the host's Peer ID**. Code collisions retry up to eight times. A host accepts one guest with the matching protocol version (`neon-wing-city-v9`, incompatible with earlier builds) and rejects additional connections. Four characters are intended for casual invitations, not private authenticated sessions.
 
 `Simulation` owns movement limits, spawns, auto-fire, collision detection, damage, drops, upgrades, score and run completion. Guests send only normalized movement intent and their pause state. Input is validated for finite coordinates and normalized by the host; stale input expires after 300 ms. Guests never submit health changes, hits, or enemies. The guest predicts its own movement using the same pure movement function and replays recent input frames over incoming authoritative positions. Prediction is capped at 200 ms without snapshots; hull changes immediately correct it. The local pilot remains immediately predicted while the remote pilot uses a short authoritative interpolation buffer to absorb snapshot jitter. The host still owns all combat, collisions and health. There is no host migration. An interrupted transport can be rebuilt for the same original peer within a bounded recovery window; reloading a tab creates a new session and requires a new run.
 
@@ -164,14 +177,17 @@ src/
       TiltInput.js             Permission-aware mobile tilt and calibration
       course.js                Shared deterministic route and tower geometry
       simulation.js            Pure host-authoritative fixed-step game rules
-      procedural.js            Batched outlined architecture, ships, rocks, cores
-      scene.js                 Chase camera, local sky and subtle bloom
-      atmosphere.js            Device-local civil-clock sun, moon and sky
-      surfaces.js              Filtered material shader kit and metric coordinates
-      storefronts.js           Original illustrated local-business atlas
-      materialAtlas.js         Shared surface atlas, padding and isolated mips
-      road.js                  Incremental road, curb and guard-field buffers
-      Engine.js                Game loop, input, snapshots and visual interpolation
+      ships.js                 Ship handling and abilities, as plain data
+      delivery.js              Encounters, mail and delivery landmarks
+      worlds/                  One module per world, plus the shared kit
+      ships/                   One animated model per ship
+      procedural.js            Lamps, gems and impact sparks
+      projectiles.js           Instanced bolts and waves
+      quality.js               Desktop/phone tiers and resolution governor
+      scene.js                 Renderer, chase and hangar cameras, obstacle pool
+      atmosphere.js            Device-local clock sky, sun and moon
+      Engine.js                Game loop, input, snapshots and interpolation
+    ui/Hangar.svelte           Ship and world picker
 tests/
   simulation.test.js           Deterministic game-rule tests
   browser/game.spec.js         Chromium and two-peer integration tests
@@ -181,35 +197,18 @@ svelte.config.js              Vercel adapter, explicit Node 22 runtime
 agents.md                     Objective, progress and next-session handoff
 ```
 
-All meshes are generated in code. City blocks batch static geometry by material and share dark contour lines. Toon materials, warm plaster, teal glazing, trees, street lamps, overhead infrastructure and soft shadow maps from the actual geometry establish the illustrated style. A sampled periodic route provides a shared 3D position, tangent, bank and elevation frame. Road ribbons, guard fields, scenery, hazards, ships and chase camera use that frame; deterministic obstacle layouts and collision boxes come from `course.js`. Simulation coordinates remain relative to the route, so shots follow the corridor rather than inertial world-space ballistic trajectories. Each pilot's camera follows their own ship, keeping it near the center without pulling away in portrait mode. This is a guided roller-coaster-style skyway with lateral/forward dodging and altitude control; it is not a free-roaming six-axis flight simulator or a vertical-loop track.
+Worlds and ships follow [one contract](docs/world-contract.md): each world supplies scenery, sky colours and six obstacle models, and swaps in without a reload. Shaders are compiled and props pooled before **Fly solo** appears, so nothing is built mid-flight. Phones use a lighter tier with no post-processing; add `?quality=phone` or `?quality=high` to force one. See [the visual direction](docs/art-direction.md).
 
-Road and curb geometry uses a rolling 160-segment buffer: advancing recycles only the segments entering view. The dense skyline retains existing building instances, updates entering/exiting grid cells, and rasterizes route clearance once per route interval. Changed GPU buffer ranges are marked for upload. Windows, facade bands, roof details, trees, outlined districts and lighting remain in place. These changes target the scenery-update spikes that become more frequent during Shift boost; actual Safari/iOS frame pacing has not been measured for this update.
+Measure a full lap against a production build:
 
-The composer uses FXAA edge smoothing and restrained bloom limited to bright effects. No dark overlay covers active gameplay. The material image is bundled with the app; no external model or texture service is needed. Optional Google Fonts enhance the terminal typography; system fallbacks remain usable offline.
+```sh
+npm run build && npm run preview
+node scripts/benchmark-flight.mjs --url http://127.0.0.1:4173 --world lantern --profile phone
+```
 
-See [the visual direction](docs/art-direction.md) for the material kit, local businesses, sky behavior and future art standards.
-
-The Three.js engine is dynamically imported on mount so server rendering never touches browser APIs. The engine chunk is approximately 596 kB minified (156 kB gzip); Vite may emit its standard 500 kB chunk advisory. Pixel ratio is capped at 1.5 to limit bloom cost. Full cross-device GPU performance and public-internet NAT traversal still need validation on the target devices.
-
-Previous city-edition verification: Svelte checks, ten simulation tests, four Chromium integration tests and the Vercel build passed. For the mechanics update, sixteen simulation tests and a build completed before the user requested no further testing. Final networking/UI adjustments have not been rerun through checks; no browser/device testing was performed for this update. Dependency audit reports three low advisories through SvelteKit/cookie and three moderate advisories through the test-only PeerServer/Express/qs chain; normal `npm audit fix` did not clear these. See `agents.md` for the exact verification record and follow-up scope.
+The phone profile slows the CPU four times. It cannot imitate a phone's GPU, so check on a real device too.
 
 References: [PeerJS connection API](https://peerjs.com/client/api/peer), [SvelteKit on Vercel](https://vercel.com/docs/frameworks/full-stack/sveltekit).
-
-## Previous city edition screenshots
-
-[Desktop flight](docs/screenshots/city-desktop.png) · [Phone portrait](docs/screenshots/city-mobile.png) · [Landscape](docs/screenshots/city-landscape.png)
-
-## Skyway update — September 6, 2026
-
-Merged `feat/illustrated-city-flight` into `main`; continued all work on `main`. Added the quick solo prompt, Metered integration, binary network transport and stale-message handling, guest movement prediction, connection animations, and banked elevated route with boundary/pole/gate crashes. Per request, **no tests, Svelte checks, builds, browser runs or live credential calls were run for this update**. Existing test expectations and screenshots describe earlier course geometry and have not been updated or validated. Deployment and real-device connection quality remain unverified.
-
-### Repair validation — September 19, 2026
-
-Compacted the pilot HUD; restored an independent touch boost button alongside outer-ring drag boost, with a steering dead zone, radial clamping, pointer ownership and boost hysteresis. Host presentation interpolates fixed simulation steps; guest prediction uses the same step size, and remote interpolation advances between packets in the correct route frame. Removed per-packet telemetry UI updates and redundant WebGL multisampling (FXAA remains). Backpressure includes PeerJS's internal queue; browser suspension and temporary ICE interruptions receive a recovery window.
-
-Validation: Svelte check has zero errors/warnings, all 26 unit tests pass, the production build succeeds, and the mobile Chromium test passes with compact-card bounds and drag boost checks. The mobile screenshot was inspected. A two-peer Chromium run completed joining, snapshots and both pilots' pause/resume checks, but its departure assertion used the old timeout. Subsequent full attempts timed out and reported browser-context disposal errors; a complete passing multiplayer browser run and actual cross-network/device stability are **not verified** by this repair. Road towers, poles and gates keep their deterministic positions throughout encounters. Placement checks the curved world view and a short projected approach; blocked encounters wait and retry rather than removing buildings. Continuous forward lasers and frequent amber orbs run alongside courier events, including finite co-op routes. Assisted fire prioritizes a visible open courier target, then a visible orb; otherwise it fires straight. Brutal remains unassisted. Orb kills award score and can drop upgrades; repaired Sign Crabs now release a collectible bulb. Both pilots must reload for protocol v6.
-
-Touch-control follow-up: removed the separate boost button; outer-ring drag boost remains. The steering pad now sits farther right (64–100 px responsive left inset) to leave room for leftward finger travel.
 
 ## Music credits
 
@@ -223,7 +222,7 @@ The route now runs through original old-town, market, terrace, highline, canal a
 
 Scenic repairs one hull point after 14 damage-free seconds; Survival after 24. Brutal has no automatic repair. Neither repair revives a downed pilot.
 
-Road towers, poles and gates keep their deterministic positions throughout encounters. Placement checks the curved world view and a short projected approach; blocked encounters wait and retry rather than removing buildings. Continuous forward lasers and frequent amber orbs run alongside courier events, including finite co-op routes. Assisted fire prioritizes a visible open courier target, then a visible orb; otherwise it fires straight. Brutal remains unassisted. Orb kills award score and can drop upgrades; repaired Sign Crabs now release a collectible bulb. Both pilots must reload for protocol `neon-wing-city-v8`. Historical validation sections above refer to earlier versions; see the latest entry in `agents.md` for this update’s verification and limitations.
+Road towers, poles and gates keep their deterministic positions throughout encounters. Placement checks the curved world view and a short projected approach; blocked encounters wait and retry rather than removing buildings. Continuous forward lasers and frequent amber orbs run alongside courier events, including finite co-op routes. Assisted fire prioritizes a visible open courier target, then a visible orb; otherwise it fires straight. Brutal remains unassisted. Orb kills award score and can drop upgrades; repaired Sign Crabs now release a collectible bulb. Both pilots must reload for protocol `neon-wing-city-v9`. Historical validation sections above refer to earlier versions; see the latest entry in `agents.md` for this update’s verification and limitations.
 
 ### Dense city and endless solo — September 23, 2026
 
@@ -238,30 +237,3 @@ Focused validation: three collision/unlimited-hull tests, Svelte check, producti
 Replaced full road/skyline rebuilds with incremental rolling updates and reused per-frame transform objects to reduce allocation. Added an explicit tap for Safari tilt permission, canceled stale permission requests, normalized calibration angle seams, and made sensor smoothing independent of event frequency. Suppressed long-press selection and callouts across the game UI while retaining room-code editing/copying.
 
 No tests, checks, builds or browser runs performed, preserving the earlier no-testing constraint. Physical Safari/iOS performance and tilt operation remain unverified.
-
-
-## Local-time illustrated materials — November 2026
-
-The city uses a shared illustrated atlas with sixteen distinct material surfaces: ivory/rose plaster, sage/indigo timber, brick, limestone, glazed and decorative ceramic, copper, slate, curved clay tiles, walnut, cobbles, patterned floor tiles and textiles. Narrow individual properties combine these into six construction families: brick bay-window houses, indigo timber noodle shops, stone arcades, teal ceramic cafés, shuttered rose townhouses and sage workshops. Each family changes opening shapes, framing, frontage depth and roof construction, with staggered heights and setbacks. Eight original illustrated business signs share a separate small atlas, alongside the existing orbital travel posters. Ships have bevelled hull edges, painted panels, wing trim, a reflective canopy and inset engine details. See the [art direction](docs/art-direction.md) and [material asset/prompt](docs/texture-assets.md).
-
-By default, the sky follows your **device's local timezone and civil clock**: dawn around 06:00, daylight, golden evening around 18:00, then blue moonlight, stars and warm occupied windows. Choose **Auto**, **Dawn**, **Day**, **Golden hour** or **Night** in the terminal or pause panel to override the appearance. Your preference is saved on the device and stays independent of your wingmate's choice. Transitions in Auto are gradual and catch up after returning to the tab. These fixed dawn/dusk times are an artistic cycle, **not season/location-based astronomical sunrise or sunset**; no location permission is needed. Multiplayer pilots in different timezones can see different skies without affecting gameplay synchronization.
-
-Sun/halo/rays and the opposite moon live in a single sky shader behind the city, so buildings occlude them. There are no extra fullscreen effects or individual window lights. The city retains its existing merged districts, skyline instances, rolling road buffers, 1.5 pixel-ratio cap and 1024 shadow map. Face textures stay attached while banking; road patterns follow route distance. Fine pattern contrast fades at distance to reduce boost shimmer.
-
-Rock contacts sweep relative movement between simulation steps, including fast boosts and altitude changes. The ship's contact volume follows its broad, thin hull rather than a small central sphere. Impact sparks are visual effects rather than solid hazards; upgrade cores remain collectible.
-
-[Daylight](docs/screenshots/graphics-day.png) · [Golden hour](docs/screenshots/graphics-golden.png) · [Night](docs/screenshots/graphics-night.png) · [Portrait night](docs/screenshots/graphics-night-mobile.png)
-
-A repeatable isolated renderer sample is available after starting the dev server:
-
-```sh
-GRAPHICS_URL=http://127.0.0.1:5173 node scripts/benchmark-graphics.mjs
-# Software WebGL instead of the local GPU:
-GRAPHICS_URL=http://127.0.0.1:5173 node scripts/benchmark-graphics.mjs --software
-```
-
-The report identifies the renderer and includes CPU-to-GPU-completion timing, draw calls, triangles and resident texture/geometry counts. See [the local validation record](docs/graphics-validation.md) for the baseline comparison and device limits.
-
-### Neon material and forward-fire repair
-
-The city uses coordinated ivory, rose, teal and indigo painted finishes, quiet construction textures, smooth midnight-teal asphalt, and cyan/coral/violet shop lettering and fixtures. Architectural families, shop identities and the shared atlas remain. The tall translucent cyan side panels have been removed; physical lane boundaries and low rails remain. Route-following ground support shares the asphalt’s central triangulation so banked curves cannot expose the foundation through the road. See [the screenshot and validation record](docs/graphics-validation.md).

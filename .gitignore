@@ -2,8 +2,11 @@ node_modules/
 .svelte-kit/
 .vercel/
 build/
+build-pages/
 .env
 .env.*
 !.env.example
 .DS_Store
 test-results/
+
+.lab/

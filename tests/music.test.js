@@ -35,7 +35,7 @@ test('music loops quietly, persists mute, and pauses with page visibility', asyn
 
   assert.equal(music.muted, false);
   await music.play();
-  assert.equal(audio.src, '/audio/in-search-of-something-more.ogg');
+  assert.equal(audio.src, 'audio/in-search-of-something-more.ogg');
   assert.equal(audio.loop, true);
   assert.equal(audio.preload, 'auto');
   assert.equal(audio.volume, 0.27);
@@ -98,7 +98,7 @@ test('unsupported Ogg selects the AAC copy and lobby unlock is silent', async ()
   audio.play = () => { volumeAtPlay = audio.volume; return Promise.resolve(); };
   const music = new MusicController({ documentRef: documentRef(), audioFactory: () => audio });
   await music.unlock();
-  assert.equal(audio.src, '/audio/in-search-of-something-more.m4a');
+  assert.equal(audio.src, 'audio/in-search-of-something-more.m4a');
   assert.equal(volumeAtPlay, 0);
   assert.equal(audio.pauseCalls, 1);
   await music.play();

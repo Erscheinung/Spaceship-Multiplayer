@@ -1,15 +1,16 @@
 import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 const out=process.env.ROAMING_CAPTURES || '/tmp/roaming-captures'; await mkdir(out,{recursive:true});
-const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=metal']});
+const browser=await chromium.launch({ executablePath: process.env.LAB_CHROMIUM || undefined,headless:true,args:['--enable-webgl','--use-angle=metal']});
 const reports=[];
-for(const config of [{name:'desktop',width:1440,height:900,preset:'day'},{name:'phone',width:393,height:705,preset:'night'},{name:'landscape',width:844,height:390,preset:'golden'}]) {
+for(const config of [{name:'desktop',width:1440,height:900,preset:'day'},{name:'phone',width:393,height:705,preset:'night'},{name:'landscape',width:844,height:390,preset:'golden'}].filter(c=>!process.env.ROAMING_ONLY||c.name===process.env.ROAMING_ONLY)) {
  const page=await browser.newPage({viewport:config,hasTouch:config.name!=='desktop',isMobile:config.name!=='desktop'}); const errors=[];
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)}); page.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|THREE/.test(m.text()))errors.push(m.text())});
  await page.route('**/src/lib/game/Engine.js*',async route=>{const response=await route.fetch();await route.fulfill({response,body:await response.text()+`
 ;const originalStart=Engine.prototype.start; Engine.prototype.start=function(...args){window.eng=this;return originalStart.apply(this,args)}`})});
  await page.goto(process.env.GRAPHICS_URL || 'http://127.0.0.1:5189'); await page.locator('button.practice').waitFor(); await page.waitForFunction(()=>!document.querySelector('button.practice').disabled);
- await page.locator('#lighting-preset').selectOption(config.preset==='golden'?'golden':config.preset);
+ await page.locator('.options summary').click();
+ await page.locator(`#lighting-preset input[value="${config.preset==='golden'?'golden':config.preset}"]`).check();
  await page.locator('button.practice').click();await page.waitForFunction(()=>window.eng?.state?.time>1);
  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
  const pause=await page.evaluate(()=>window.eng.state.time);await page.waitForTimeout(300);if(await page.evaluate(()=>window.eng.state.time)!==pause)throw Error('Pause advanced');
@@ -56,4 +57,4 @@ for(const config of [{name:'desktop',width:1440,height:900,preset:'day'},{name:'
  if(panelBounds.y<0 || panelBounds.y+panelBounds.height>config.height)throw Error('Pause panel out of viewport');
  reports.push({config,kinds,sample,paired,layout,postcardsPersist:true,panelBounds,errors});await page.close();
 }
-await writeFile('/tmp/roaming-visual-report.json',JSON.stringify(reports,null,2));await browser.close();
+await writeFile(`${out}/report${process.env.ROAMING_ONLY?'-'+process.env.ROAMING_ONLY:''}.json`,JSON.stringify(reports,null,2));await browser.close();
