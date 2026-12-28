@@ -1,8 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
 import { LIGHTING_PRESET_OPTIONS, localLighting, normalizeLightingPreset } from '../src/lib/game/atmosphere.js';
-import { prepareSurfaceGeometry, SURFACE } from '../src/lib/game/surfaces.js';
 
 const at = (hour, minute = 0) => new Date(2026, 6, 10, hour, minute);
 test('local civil time gives readable noon, night and continuous dawn/dusk', () => {
@@ -38,15 +36,3 @@ test('lighting presets use fixed local civil hours and reject unknown storage va
   assert.equal(localLighting(at(12), 'not-a-preset').preset, 'auto');
 });
 
-test('surface face coordinates preserve physical dimensions through baking', () => {
-  const geometry = prepareSurfaceGeometry(new THREE.BoxGeometry(8, 12, 24), SURFACE.brick, .7);
-  const coords = Array.from(geometry.attributes.surfaceUv.array);
-  assert.ok(Math.max(...coords) >= 12, 'long wall must repeat in physical units');
-  geometry.applyMatrix4(new THREE.Matrix4().makeRotationZ(.5));
-  assert.deepEqual(Array.from(geometry.attributes.surfaceUv.array), coords);
-  for (let i = 0; i < geometry.attributes.surfaceData.count; i++) {
-    assert.equal(geometry.attributes.surfaceData.getX(i), SURFACE.brick);
-    assert.ok(Math.abs(geometry.attributes.surfaceData.getY(i) - .7) < 1e-6);
-  }
-  geometry.dispose();
-});

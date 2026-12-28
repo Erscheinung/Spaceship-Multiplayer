@@ -307,7 +307,7 @@ export class Engine {
     sync(this.state?.rocks ?? [], 'r', () => 'orb', r => makeRock(r.seed), r => r.speed, (o, r, slot) => {
       if (r.hp < slot.hp) slot.hitUntil = time + .16; slot.hp = r.hp;
       const hit = Math.max(0, (slot.hitUntil - time) / .16);
-      o.children[0].material.emissiveIntensity = .35 + hit * 2; o.scale.setScalar(r.r * (1 + hit * .12)); o.rotateX(time*r.spin); o.rotateY(time*.3); });
+      o.children[0].material.uniforms.hot.value = hit; o.scale.setScalar(r.r * (1 + hit * .12)); o.rotateX(time*r.spin); o.rotateY(time*.3); });
     sync(this.state?.pickups ?? [], 'p', p => p.type, p => makePickup(p.type), () => 1.8, o => { o.rotateX(time);o.rotateY(time*1.5);o.rotateZ(Math.PI/4); o.position.y += Math.sin(time * 4) * 0.08; });
     sync(this.state?.effects ?? [], 'e', () => 'burst', e => makeImpactBurst(COLORS[e.color]), () => 0, (o, e) => { o.material.color.set(COLORS[e.color] ?? 0xffc96b).multiplyScalar(3); o.scale.setScalar((0.45 - e.life) * 7 + 0.4); o.material.opacity = e.life / 0.45; o.rotateY(time*2); });
     this.projectiles.begin();

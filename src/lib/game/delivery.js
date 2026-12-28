@@ -166,7 +166,7 @@ export function createDeliveryState(endless = false, world = 'postlands') {
   return {
     world,
     phase: 'intro',
-    endless, nextEncounter: 5, encounterSerial: 0, bag: [], event: 'Your lasers fire themselves. Break amber orbs and grab diamonds.', district: 0, postcards: [], deliveries: 0,
+    endless, nextEncounter: 5, encounterSerial: 0, bag: [], event: 'Your lasers fire themselves. Break amber lamps and grab gems.', district: 0, postcards: [], deliveries: 0,
     elapsed: 0,
     deadline: DELIVERY_DEADLINE,
     recovered: 0,

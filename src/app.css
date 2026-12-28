@@ -167,11 +167,11 @@ kbd{font:900 13px var(--body);padding:3px 8px;border-radius:7px;background:var(-
 .pause-button svg{width:24px;height:24px}
 .wingmate-status{margin-top:6px;width:fit-content;padding:4px 10px;border-radius:10px;background:#231f47a8;font-size:13px}
 .wingmate-status .down{color:#ff9aa6}
-.delivery-status{margin-top:8px;width:min(300px,100%);text-shadow:0 1px 8px #1a1c5a}
+.delivery-status{margin-top:8px;width:fit-content;max-width:min(270px,66vw);padding:7px 12px;border-radius:14px;background:#231f47a8}
 .mail-count{display:flex;gap:10px;align-items:baseline;font-size:16px}
 .delivery-address{font-size:13px;font-weight:900}
 .delivery-status p{font-size:14px;line-height:1.3;font-weight:700}
-.flight-instruments{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;bottom:calc(var(--safe-b) + 2px);display:flex;gap:18px;justify-content:center;font-size:14px;text-shadow:0 1px 8px #1a1c5a;font-variant-numeric:tabular-nums}
+.flight-instruments{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;padding:3px 12px;border-radius:12px;background:#231f4780;bottom:calc(var(--safe-b) + 2px);display:flex;gap:18px;justify-content:center;font-size:14px;text-shadow:0 1px 8px #1a1c5a;font-variant-numeric:tabular-nums}
 .flight-instruments b{font:400 19px var(--display)}
 .touch-controls{position:absolute;left:var(--safe-l);bottom:calc(var(--safe-b) + 14px)}
 .touch-pad{position:relative;width:128px;height:128px;border-radius:50%;padding:0;background:#231f4752;box-shadow:inset 0 0 0 3px #ffffff8c;display:grid;place-items:center}
