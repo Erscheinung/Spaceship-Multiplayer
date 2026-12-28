@@ -3,6 +3,8 @@
   import { SHIP_COLORS, DIFFICULTIES, WORLDS, flightSettings } from '$lib/game/settings.js';
   import { SHIPS } from '$lib/game/ships.js';
   import Hangar from '$lib/ui/Hangar.svelte';
+  import Choice from '$lib/ui/Choice.svelte';
+  import Mark from '$lib/ui/Mark.svelte';
   import { LIGHTING_PRESET_OPTIONS, LIGHTING_PRESET_STORAGE_KEY, normalizeLightingPreset } from '$lib/game/atmosphere.js';
   import { FLIGHT_SPEED } from '$lib/game/course.js';
   import { TiltInput } from '$lib/game/TiltInput.js';
@@ -10,6 +12,7 @@
   import { DeliveryAudio } from '$lib/audio/DeliveryAudio.js';
   let canvas, engine, network, Engine, PeerSession;
   let screen = 'menu', code = '', room = '', status = '', error = '', busy = false, ready = false, solo = false, host = true;
+  const skies = LIGHTING_PRESET_OPTIONS.map(({ value, label }) => ({ value, label: value === 'golden' ? 'Sunset' : label }));
   let routeMode='delivery', difficulty='normal', shipColor='cyan', ship='swallowtail', world='postlands', warming=false, launching=false, optionsOpen=false, controlMode='drag', sensitivity=1, tilt, controlMessage='', boostHeld=false, liftHeld=false, stick={x:0,z:0};
   let flags = [false, false], hud = null, copied = false, telemetry = { fps: 0, packetLoss: null }, replayPending = false;
   let damageNotice = '', damageFlash = false, damageNoticeTimer;
@@ -290,31 +293,29 @@
   else if (e.code === 'KeyE') engine?.previewAbility();
 }} />
 
-<svelte:head><title>Neon Wing</title><meta name="description" content="Fly a courier ship through painted cities above the clouds. Pick a ship, pick a world, and bring the night mail home, alone or with a friend." /><meta name="theme-color" content="#1d1b45" /></svelte:head>
+<svelte:head><link rel="icon" href="favicon.svg" type="image/svg+xml" /><title>Neon Wing</title><meta name="description" content="Fly a courier ship through painted cities above the clouds. Pick a ship, pick a world, and bring the night mail home, alone or with a friend." /><meta name="theme-color" content="#1d1b45" /></svelte:head>
 
 <div class="game-canvas" class:veiled={veil} bind:this={canvas}></div>
 <div class:in-game={playing} class="shell">
   {#if !playing}
     <header>
-      <a href="/" class="brand" aria-label="Neon Wing home"><svg viewBox="0 0 48 24" aria-hidden="true"><path d="M2 5c9-1 15 2 22 9 7-7 13-10 22-9-8 3-12 7-16 13l-3-3-3 7-3-7-3 3C14 12 10 8 2 5z" /></svg>Neon Wing</a>
+      <a href="/" class="brand" aria-label="Neon Wing home"><Mark />Neon Wing</a>
       <div class="corner">
       <button class="icon music-toggle" class:muted={musicMuted} type="button" aria-pressed={musicMuted} aria-label={musicMuted ? 'Unmute music' : 'Mute music'} onclick={toggleMusic}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" />{#if musicMuted}<path d="M17 10l4 4M21 10l-4 4" />{:else}<path d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11" />{/if}</svg></button>
       {#if screen === 'menu'}
           <details class="options" bind:open={optionsOpen}><summary aria-label="Route, difficulty and controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg></summary>
             <div class="options-body">
-              <p class="field-name">Trail colour</p>
-              <div class="hangar-colors" role="group" aria-label="Trail colour">{#each Object.entries(SHIP_COLORS) as [id, hex]}<button type="button" aria-label={id} aria-pressed={id === shipColor} style:--swatch={hex} onclick={() => changeHangar({ ship, world, color: id })}></button>{/each}</div>
-              <label for="route-mode">Route</label>
-              <select id="route-mode" bind:value={routeMode} disabled={busy}><option value="delivery">Courier: recover and deliver the mail</option><option value="survival">Endless: dodge, shoot, upgrade</option></select>
-              <label for="difficulty">Difficulty</label>
-              <select id="difficulty" bind:value={difficulty} disabled={busy}>{#each Object.entries(DIFFICULTIES) as [key,value]}<option value={key}>{value.label}</option>{/each}</select>
-              <p class="setup-note">{difficulty==='brutal' ? 'No aim assist and double damage.' : difficulty==='easy' ? 'Gentler threats with aim assist.' : 'Faster threats with aim assist.'}</p>
-              <label for="lighting-preset">Time of day</label>
-              <select id="lighting-preset" value={lightingPreset} onchange={e => setLightingPreset(e.currentTarget.value)}>{#each LIGHTING_PRESET_OPTIONS as option}<option value={option.value}>{option.label}</option>{/each}</select>
-              <label for="steering">Phone steering</label>
-              <select id="steering" value={controlMode} onchange={e=>changeControls(e.currentTarget.value)}><option value="drag">Drag pad</option><option value="tilt">Tilt device</option></select>
-              {#if controlMode==='tilt'}<button type="button" class="secondary" disabled={tiltBusy} onclick={tiltEnabled ? ()=>tilt.calibrate() : enableTilt}>{tiltBusy ? 'Allow motion access…' : tiltEnabled ? 'Calibrate tilt' : 'Enable tilt'}</button>{/if}
-              <label for="sensitivity">Steering sensitivity</label><input id="sensitivity" type="range" min="0.5" max="1.8" step="0.1" bind:value={sensitivity}/>
+              <Choice id="route-mode" label="Route" value={routeMode} disabled={busy} onchange={v => routeMode = v} options={[{ value: 'delivery', label: 'Courier' }, { value: 'survival', label: 'Endless' }]} note={routeMode === 'delivery' ? 'Recover lost mail and fly it through the post hoop.' : 'Dodge, shoot and upgrade for as long as you last.'} />
+              <Choice id="difficulty" label="Difficulty" value={difficulty} disabled={busy} onchange={v => difficulty = v} options={Object.entries(DIFFICULTIES).map(([value, { label }]) => ({ value, label }))} note={difficulty==='brutal' ? 'No aim assist and double damage.' : difficulty==='easy' ? 'Gentler threats with aim assist.' : 'Faster threats with aim assist.'} />
+              <Choice id="lighting-preset" label="Time of day" value={lightingPreset} onchange={setLightingPreset} options={skies} />
+              <fieldset class="choice"><legend>Trail colour</legend>
+                <div class="hangar-colors">{#each Object.entries(SHIP_COLORS) as [id, hex]}<button type="button" aria-label={id} aria-pressed={id === shipColor} style:--swatch={hex} onclick={() => changeHangar({ ship, world, color: id })}></button>{/each}</div>
+              </fieldset>
+              <div class="touch-only">
+                <Choice id="steering" label="Steering" value={controlMode} onchange={changeControls} options={[{ value: 'drag', label: 'Drag pad' }, { value: 'tilt', label: 'Tilt phone' }]} />
+                {#if controlMode==='tilt'}<button type="button" class="secondary" disabled={tiltBusy} onclick={tiltEnabled ? ()=>tilt.calibrate() : enableTilt}>{tiltBusy ? 'Allow motion access…' : tiltEnabled ? 'Calibrate tilt' : 'Enable tilt'}</button>{/if}
+                <label for="sensitivity">Sensitivity</label><input id="sensitivity" type="range" min="0.5" max="1.8" step="0.1" bind:value={sensitivity} style:--fill={(sensitivity - .5) / 1.3} />
+              </div>
               {#if controlMessage}<p class="setup-note" role="status">{controlMessage}</p>{/if}
             </div>
           </details>
@@ -340,7 +341,7 @@
           <p class="waiting">Your host picks the world and route.</p>
           <button class="secondary" onclick={menu}>Back</button>
         {:else}
-          <button class="practice primary" onclick={practice} disabled={!ready || busy || launching}><svg viewBox="0 0 48 24" aria-hidden="true"><path d="M2 5c9-1 15 2 22 9 7-7 13-10 22-9-8 3-12 7-16 13l-3-3-3 7-3-7-3 3C14 12 10 8 2 5z" /></svg><span>Fly solo</span></button>
+          <button class="practice primary" onclick={practice} disabled={!ready || busy || launching}><Mark /><span>Fly solo</span></button>
           <button class="quiet create" onclick={() => connect(true)} disabled={busy || !ready}>{busy ? 'Opening room…' : 'Create a room'}</button><button class="quiet join" onclick={() => { screen = 'join'; error = ''; }} disabled={busy || !ready}>Join with code</button>
         {/if}
         {#if busy && !error}<p class="waiting" role="status">{status}</p>{/if}
@@ -378,8 +379,8 @@
         <button class="music-toggle pause-music-toggle" class:muted={musicMuted} type="button" aria-pressed={musicMuted} aria-label={musicMuted ? 'Unmute music' : 'Mute music'} onclick={toggleMusic}>{musicMuted ? 'Music off' : 'Music on'}</button>
         {#if musicBlocked && !musicMuted}<p class="music-note" role="status">Music playback was blocked. Resume to try again.</p>{/if}
 {#if !hud?.over && solo && !error}<Hangar compact worlds={false} {ship} {world} color={shipColor} onchange={changeHangar} />{/if}
-        {#if !hud?.over}<div class="control-settings"><label for="pause-steering">Phone steering</label><select id="pause-steering" value={controlMode} onchange={e=>changeControls(e.currentTarget.value)}><option value="drag">Drag pad</option><option value="tilt">Tilt device</option></select>{#if controlMode==='tilt'}<button type="button" class="tilt-enable" disabled={tiltBusy} onclick={tiltEnabled ? ()=>tilt.calibrate() : enableTilt}>{tiltBusy ? 'Allow motion access…' : tiltEnabled ? 'Calibrate tilt' : 'Enable tilt'}</button>{/if}{#if controlMode==='drag'}<p class="setup-note">Pull beyond the pad’s outer ring to boost.</p>{/if}<label for="pause-sensitivity">Steering sensitivity</label><input id="pause-sensitivity" type="range" min="0.5" max="1.8" step="0.1" bind:value={sensitivity}/>{#if controlMessage}<p class="setup-note" role="status">{controlMessage}</p>{/if}</div>
-        <div class="control-settings"><label for="pause-lighting-preset">Time of day</label><select id="pause-lighting-preset" value={lightingPreset} onchange={e => setLightingPreset(e.currentTarget.value)}>{#each LIGHTING_PRESET_OPTIONS as option}<option value={option.value}>{option.label}</option>{/each}</select>{#if lightingPreset === 'auto'}<p class="setup-note">Auto follows your device’s local time.</p>{/if}</div>
+        {#if !hud?.over}<div class="control-settings"><Choice id="pause-steering" label="Steering" value={controlMode} onchange={changeControls} options={[{ value: 'drag', label: 'Drag pad' }, { value: 'tilt', label: 'Tilt phone' }]} />{#if controlMode==='tilt'}<button type="button" class="tilt-enable" disabled={tiltBusy} onclick={tiltEnabled ? ()=>tilt.calibrate() : enableTilt}>{tiltBusy ? 'Allow motion access…' : tiltEnabled ? 'Calibrate tilt' : 'Enable tilt'}</button>{/if}{#if controlMode==='drag'}<p class="setup-note">Pull beyond the pad’s outer ring to boost.</p>{/if}<label for="pause-sensitivity">Steering sensitivity</label><input id="pause-sensitivity" type="range" min="0.5" max="1.8" step="0.1" bind:value={sensitivity} style:--fill={(sensitivity - .5) / 1.3} />{#if controlMessage}<p class="setup-note" role="status">{controlMessage}</p>{/if}</div>
+        <div class="control-settings"><Choice id="pause-lighting-preset" label="Time of day" value={lightingPreset} onchange={setLightingPreset} options={skies} />{#if lightingPreset === 'auto'}<p class="setup-note">Auto follows your device’s local time.</p>{/if}</div>
         {/if}{#if postcardBook.length}<div class="postcard-book" aria-label="Collected postcards">{#each postcardBook as card}<figure><div aria-hidden="true">{card === 'Nightjar Radio' ? '☾ )))' : card === 'Comet Coffee' ? '☄ ☕' : '✿ ☾'}</div><figcaption>{card}</figcaption></figure>{/each}</div>{/if}<div class="end-stats"><div><small>{delivery ? 'Route time' : 'Survived'}</small><strong>{time(hud?.time)}</strong></div><div><small>Score</small><strong>{hud?.score ?? 0}</strong></div></div>
         {#if !hud?.over && !error}<button class="primary full" onclick={() => togglePause()} disabled={recovering || !flags[me]}>{recovering ? 'Restoring link…' : flags[me] ? 'Resume flight' : 'Waiting for wingmate'}</button>{/if}
         {#if hud?.over && !error}<Hangar compact {ship} {world} color={shipColor} worldLocked={!host} disabled={replayPending} onchange={changeHangar} />{/if}

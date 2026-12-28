@@ -10,7 +10,7 @@ for(const config of [{name:'desktop',width:1440,height:900,preset:'day'},{name:'
 ;const originalStart=Engine.prototype.start; Engine.prototype.start=function(...args){window.eng=this;return originalStart.apply(this,args)}`})});
  await page.goto(process.env.GRAPHICS_URL || 'http://127.0.0.1:5189'); await page.locator('button.practice').waitFor(); await page.waitForFunction(()=>!document.querySelector('button.practice').disabled);
  await page.locator('.options summary').click();
- await page.locator('#lighting-preset').selectOption(config.preset==='golden'?'golden':config.preset);
+ await page.locator(`#lighting-preset input[value="${config.preset==='golden'?'golden':config.preset}"]`).check();
  await page.locator('button.practice').click();await page.waitForFunction(()=>window.eng?.state?.time>1);
  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
  const pause=await page.evaluate(()=>window.eng.state.time);await page.waitForTimeout(300);if(await page.evaluate(()=>window.eng.state.time)!==pause)throw Error('Pause advanced');

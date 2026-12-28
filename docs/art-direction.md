@@ -22,7 +22,7 @@ Each ship is recognisable from behind, at 50 pixels wide, at night.
 
 ## Rules
 
-- Colour has jobs. Amber lamps are targets, cyan and coral gems are upgrades, the cyan road line is the route, and lantern gold in the interface is the one thing to press.
+- Colour has jobs. Amber lamps are targets, cyan and coral gems are upgrades, the cyan road line is the route, and neon pink in the interface is the one thing to press.
 - Neon is an accent: shop signs, the route line, engines. It earns its brightness by sitting in a painted world.
 - Large shapes first. Vary silhouettes and construction before adding small props, and leave stretches of open sky or plain wall so the busy places matter.
 - Arrange a designed kit. Random variation and repeated blocks are not a finish.
@@ -33,7 +33,7 @@ Each ship is recognisable from behind, at 50 pixels wide, at night.
 
 The world is the menu. The chosen ship hovers at the real start line of the chosen world; the words float over a dusk gradient, and launching only moves the camera. No cards or panels over the scene, except settings and pause, which use night-sky ink glass.
 
-White lettering, the cyan route line for what is selected, and one lantern-gold control per screen: the thing to press. RocknRoll One for names and numbers, Zen Maru Gothic for everything else, sentence case throughout. In flight the centre of the screen belongs to the world.
+White lettering, the cyan route line for what is selected, and one neon shop sign per screen: the thing to press, pink tube on plum. Settings are plain text with the same cyan line, never dropdowns. The mark is the original bow-tie, bent from a pink and a cyan tube. RocknRoll One for names and numbers, Zen Maru Gothic for everything else, sentence case throughout. In flight the centre of the screen belongs to the world.
 
 ## Light
 

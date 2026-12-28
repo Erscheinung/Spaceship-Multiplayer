@@ -57,9 +57,9 @@ try {
     await page.waitForFunction(() => !document.querySelector('button.practice').disabled);
 
     await page.locator('.options summary').click();
-    await page.locator('#route-mode').selectOption('delivery');
-    await page.locator('#difficulty').selectOption('easy');
-    await page.locator('#lighting-preset').selectOption(preset);
+    await page.locator('#route-mode input[value="delivery"]').check();
+    await page.locator('#difficulty input[value="easy"]').check();
+    await page.locator(`#lighting-preset input[value="${preset}"]`).check();
 
     await page.screenshot({ path: path.join(shotsDir, `mail-menu-${name}.png`), fullPage: true });
 

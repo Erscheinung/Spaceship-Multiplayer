@@ -12,7 +12,7 @@ try {
   await page.route('**/src/lib/game/Engine.js*',async route=>{const response=await route.fetch();await route.fulfill({response,body:await response.text()+'\n;const originalStart=Engine.prototype.start; Engine.prototype.start=function(...args){window.flightEngine=this;const result=originalStart.apply(this,args);if(this.sim)this.sim.random=()=>.5;return result};\n'})});
   await page.goto(base);await page.waitForFunction(()=>!document.querySelector('button.practice')?.disabled);
   await page.locator('.options summary').click();
-  await page.locator('#lighting-preset').selectOption(config.preset);await page.locator('button.practice').click();
+  await page.locator(`#lighting-preset input[value="${config.preset}"]`).check();await page.locator('button.practice').click();
   await page.waitForFunction(()=>window.flightEngine?.state?.time>1);
   await page.evaluate(()=>{window.frameIntervals=[];let last=performance.now();function sample(t){window.frameIntervals.push(t-last);last=t;window.frameSampler=requestAnimationFrame(sample)}window.frameSampler=requestAnimationFrame(sample)});
   const seenKinds=new Set(), orbIds=new Set(), bulletIds=new Set();let maxRocks=0,maxBullets=0,captured=false;

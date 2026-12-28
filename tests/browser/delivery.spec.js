@@ -69,9 +69,9 @@ test('survival mode selectable, runs endless rocks, and verifies Escape pause/re
   await open(page);
 
   await page.locator('.options summary').click();
-  await page.locator('#route-mode').selectOption('survival');
-  expect(await page.locator('#route-mode').inputValue()).toBe('survival');
-  await page.locator('#difficulty').selectOption('easy');
+  await page.locator('#route-mode input[value="survival"]').check();
+  await expect(page.locator('#route-mode input[value="survival"]')).toBeChecked();
+  await page.locator('#difficulty input[value="easy"]').check();
 
   await page.locator('button.practice').click();
   await page.waitForFunction(() => window.__deliveryEngine?.state?.time > 0.5, { timeout: 30000 });
