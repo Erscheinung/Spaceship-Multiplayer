@@ -267,16 +267,32 @@ function spawnCrab(delivery, players, time) {
   delivery.milestones.crab = true;
 }
 
+// The hoop spans the whole route, so it needs a stretch of its own, and the
+// pilot needs to see it: no bridge overhead and no tower in mid-lane for the
+// last stretch of the approach.
+export const STOP_APPROACH = 90;
+export function stopInView(z, time, world) {
+  return cityObstacles(time, [{ z: z + STOP_APPROACH + 40 }], world).every(o => {
+    const reach = (o.depth ?? 0) / 2;
+    if (Math.abs(o.z - z) <= reach + 9) return false;
+    const between = o.z + reach > z && o.z - reach < z + STOP_APPROACH;
+    return !between || (o.kind !== 'gate' && Math.abs(o.x) - o.width / 2 > 3);
+  });
+}
+
+const mailAboard = delivery => delivery.rack.reduce((sum, rack) => sum + rack.letters, 0);
+
 function spawnDestination(delivery, players, time) {
   const pilot = leadPilot(players);
   // Normal play always cruises. At the combined route/cruise closing speed,
   // this places the shop about twelve seconds away while still letting boost
   // produce an earlier, earned arrival.
-  let routeDistance = courseProgress(pilot, time) + (FLIGHT_SPEED + 25) * 12;
-  // The stop spans the whole route, so it waits for a stretch without towers.
-  for (let i = 0; i < 24; i++, routeDistance += 4) {
-    const z = routePosition(routeDistance, time);
-    if (cityObstacles(time, [{ z: z + 40 }], delivery.world).every(o => Math.abs(o.z - z) > (o.depth ?? 0) / 2 + 9)) break;
+  const ideal = courseProgress(pilot, time) + (FLIGHT_SPEED + 25) * 11;
+  let routeDistance = ideal;
+  // Look outwards from the ideal spot, earlier and later in turn.
+  for (let i = 0; i <= 70; i++) {
+    routeDistance = ideal + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 4;
+    if (stopInView(routePosition(routeDistance, time), time, delivery.world)) break;
   }
   delivery.destination = {
     id: 'mail-destination',
@@ -416,7 +432,14 @@ export function advanceDelivery(delivery, { time, dt, players, callbacks = {} })
     delivery.targets = delivery.targets.filter(target => target.z < lead.z + 28);
     delivery.releases = delivery.releases.filter(release => release.z < lead.z + 28);
     if (time >= delivery.nextEncounter) spawnRoamingEncounter(delivery, players, time, callbacks.random ?? Math.random);
-    if (delivery.destination && time - delivery.destination.spawnedAt > 20) {
+    // A post stop is only worth flying to with something to post.
+    if (delivery.stopDue && !delivery.destination && mailAboard(delivery) > 0) {
+      delivery.stopDue = false;
+      spawnDestination(delivery, players, time);
+      delivery.destination.shop = ['nightjar-radio', 'comet-coffee', 'moss-moon'][delivery.district];
+      delivery.restored = false; delivery.success = null;
+    }
+    if (delivery.destination && time - delivery.destination.spawnedAt > 24) {
       delivery.destination = null; delivery.restored = false;
     }
   } else {
@@ -572,9 +595,9 @@ export function collectDelivery(delivery, { players, playerStarts, releaseStarts
     // Ahead before this step and level with it (or within reach) after it.
     const reach = delivery.endless ? 55 : 13, before = pilotStart.z - start.z, after = pilot.z - destination.z;
     if (before < -reach || after > reach || Math.abs(pilot.x - destination.x) > 14 || Math.abs((pilot.y ?? 0) - destination.y) > 15) continue;
-    if ((delivery.endless ? delivery.rack.reduce((sum, rack) => sum + rack.letters, 0) : delivery.recovered) > 0) {
+    if ((delivery.endless ? mailAboard(delivery) : delivery.recovered) > 0) {
       destination.deliveredAt = time;
-      delivery.delivered = delivery.endless ? delivery.delivered + delivery.rack.reduce((sum, rack) => sum + rack.letters, 0) : delivery.recovered;
+      delivery.delivered = delivery.endless ? delivery.delivered + mailAboard(delivery) : delivery.recovered;
       delivery.restored = true;
       delivery.grade = gradeFor(delivery);
       delivery.success = true;
@@ -673,9 +696,7 @@ function spawnRoamingEncounter(delivery, players, time, random) {
   delivery.nextEncounter = time + 15 + random() * 5;
   if (delivery.encounterSerial % 4 === 0 && !delivery.destination) {
     delivery.district = Math.floor(delivery.encounterSerial / 4 - 1) % 3;
-    spawnDestination(delivery, players, time);
-    delivery.destination.shop = ['nightjar-radio', 'comet-coffee', 'moss-moon'][delivery.district];
-    delivery.restored = false; delivery.success = null;
+    delivery.stopDue = true;
   }
 }
 function updateSorter(delivery, target, time, callbacks) {

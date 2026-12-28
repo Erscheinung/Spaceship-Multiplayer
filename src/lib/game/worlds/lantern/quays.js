@@ -125,8 +125,8 @@ export function square(b,s,detail,i){
   b.ring(x,y+4.66,0,.52,1.87,.13,7,27,brass);
   for(let j=0;j<(detail?10:5);j++) {
     const a=j*tau/(detail?10:5),p=(r,h)=>[x+Math.cos(a)*r,y+h,Math.sin(a)*r];
-    b.beam(p(2.29,4.65),p(2.75,4.19),.062,28,blue);
-    b.beam(p(2.75,4.19),p(3.19,1.39),.058,28,blue);
+    b.beam(p(2.29,4.65),p(2.75,4.19),.05,27,blue);
+    b.beam(p(2.75,4.19),p(3.19,1.39),.04,27,blue);
   }
 }
 export function stairs(b,s,detail) {

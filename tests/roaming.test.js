@@ -89,7 +89,7 @@ test('encounters never delete or relocate the deterministic road obstacle kit', 
  assert.ok(sawEncounter);
 });
 
-test('a courier hugging either edge of the lane still delivers, and the post stop never meets a tower', () => {
+test('a courier hugging either edge of the lane still delivers, and nothing hides the post stop on approach', () => {
   for (const world of ['postlands', 'lantern']) for (const side of [-1, 1]) {
     const sim = new Simulation({ solo: true, settings: { mode: 'delivery', world }, random: () => .5 });
     let stops = 0, delivered = 0, current = null;
@@ -99,10 +99,22 @@ test('a courier hugging either edge of the lane still delivers, and the post sto
       const stop = delivery.destination; if (!stop) { current = null; continue; }
       if (current?.id !== stop.spawnedAt) {
         current = { id: stop.spawnedAt, done: false }; stops++;
-        for (const o of cityObstacles(time, [{ z: stop.z + 40 }], world)) assert.ok(Math.abs(o.z - stop.z) > (o.depth ?? 0) / 2 + 6, `${world}: ${o.type} inside the stop`);
+        for (const o of cityObstacles(time, [{ z: stop.z + 130 }], world)) {
+          assert.ok(Math.abs(o.z - stop.z) > (o.depth ?? 0) / 2 + 6, `${world}: ${o.type} inside the stop`);
+          if (o.z > stop.z && o.z < stop.z + 85) assert.ok(o.kind === 'tower' && Math.abs(o.x) > 5, `${world}: ${o.type} in front of the stop`);
+        }
       }
       if (stop.deliveredAt !== null && !current.done) { current.done = true; delivered++; }
     }
     assert.ok(stops >= 2); assert.ok(delivered >= stops - 1, `${world} ${side}: ${delivered} of ${stops}`);
   }
+});
+
+test('an empty mailbag postpones the post stop until there is something to deliver', () => {
+  const sim = new Simulation({ solo: true, settings: { mode: 'delivery' }, random: () => .5 }), { delivery } = sim.state;
+  const fly = seconds => { for (let i = 0; i < 60 * seconds; i++) { sim.setInput(0, { x: 0, z: 0, cruise: true }); delivery.rack.forEach(rack => { rack.letters = 0; }); delivery.releases = []; sim.tick(); if (delivery.destination) return true; } return false; };
+  delivery.encounterSerial = 3; delivery.nextEncounter = 0;
+  assert.equal(fly(12), false); assert.equal(delivery.stopDue, true);
+  delivery.rack[0].letters = 1; sim.tick();
+  assert.ok(delivery.destination); assert.equal(delivery.stopDue, false);
 });

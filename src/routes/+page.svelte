@@ -34,7 +34,7 @@
   $: charge = pilot?.charge ?? 1;
   $: place = WORLDS[hud?.settings?.world ?? world];
   const fleet = () => ({ mode: routeMode, difficulty, world, ships: [ship, 'kestrel'], colors: [shipColor, 'coral'] });
-  $: deliveryHint = delivery?.endless ? delivery.destination && !delivery.restored && delivery.destination.failedAt === null && (hud?.players?.[me]?.z ?? 0) - delivery.destination.z < 160 ? 'Fly through the post hoop to deliver your mail' : delivery.event : !delivery ? '' : delivery.restored ? 'Nightjar is on the air again.' : 'Hit glowing targets, collect mail, fly through the post hoop';
+  $: deliveryHint = delivery?.endless ? delivery.destination && !delivery.restored && delivery.destination.failedAt === null && delivery.rack.some(rack => rack.letters > 0) && (hud?.players?.[me]?.z ?? 0) - delivery.destination.z < 160 ? 'Fly through the post hoop to deliver your mail' : delivery.event : !delivery ? '' : delivery.restored ? 'Nightjar is on the air again.' : 'Hit glowing targets, collect mail, fly through the post hoop';
   const time = seconds => `${String(Math.floor((seconds || 0) / 60)).padStart(2, '0')}:${String(Math.floor((seconds || 0) % 60)).padStart(2, '0')}`;
 
   onMount(() => {
