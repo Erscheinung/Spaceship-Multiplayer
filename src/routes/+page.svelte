@@ -8,12 +8,13 @@
   import { LIGHTING_PRESET_OPTIONS, LIGHTING_PRESET_STORAGE_KEY, normalizeLightingPreset } from '$lib/game/atmosphere.js';
   import { FLIGHT_SPEED } from '$lib/game/course.js';
   import { TiltInput } from '$lib/game/TiltInput.js';
+  import { readThumb } from '$lib/game/touchSteer.js';
   import { MusicController } from '$lib/audio/MusicController.js';
   import { DeliveryAudio } from '$lib/audio/DeliveryAudio.js';
   let canvas, engine, network, Engine, PeerSession;
   let screen = 'menu', code = '', room = '', status = '', error = '', busy = false, ready = false, solo = false, host = true;
   const skies = LIGHTING_PRESET_OPTIONS.map(({ value, label }) => ({ value, label: value === 'golden' ? 'Sunset' : label }));
-  let routeMode='delivery', difficulty='normal', shipColor='cyan', ship='swallowtail', world='postlands', warming=false, launching=false, optionsOpen=false, controlMode='drag', sensitivity=1, tilt, controlMessage='', boostHeld=false, liftHeld=false, stick={x:0,z:0};
+  let routeMode='delivery', difficulty='normal', shipColor='cyan', ship='swallowtail', world='postlands', warming=false, launching=false, optionsOpen=false, controlMode='drag', sensitivity=1, tilt, controlMessage='', boostHeld=false, liftHeld=false, stick={x:0,z:0}, thumb=null;
   let flags = [false, false], hud = null, copied = false, telemetry = { fps: 0, packetLoss: null }, replayPending = false;
   let damageNotice = '', damageFlash = false, damageNoticeTimer;
   let steeringBoost = false, steeringPointer = null;
@@ -236,22 +237,26 @@
       if(attempt===tiltAttempt && controlMode==='tilt') { tiltEnabled=false; controlMessage=e.message; }
     } finally { if(attempt===tiltAttempt)tiltBusy=false; }
   }
-  function releaseFlightControls(){steeringPointer=null;boostHeld=false;liftHeld=false;steeringBoost=false;stick={x:0,z:0};if(engine){engine.touch={x:0,z:0};engine.actions={boost:false,lift:false};}}
+  function releaseFlightControls(){steeringPointer=null;thumb=null;boostHeld=false;liftHeld=false;steeringBoost=false;stick={x:0,z:0};if(engine){engine.touch={x:0,z:0};engine.actions={boost:false,lift:false};}}
   function holdAction(e,action){if(paused)return;e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);engine.actions[action]=true;if(action==='lift')liftHeld=true;}
   function releaseAction(action){if(engine)engine.actions[action]=false;if(action==='lift')liftHeld=false;}
-  function releaseSteering(e){if(e&&e.pointerId!==steeringPointer)return;steeringPointer=null;stick={x:0,z:0};steeringBoost=false;boostHeld=false;if(engine&&controlMode==='drag'){engine.touch=stick;engine.actions.boost=false;}}
+  function releaseSteering(e){if(e&&e.pointerId!==steeringPointer)return;steeringPointer=null;stick={x:0,z:0};thumb=null;steeringBoost=false;boostHeld=false;if(engine&&controlMode==='drag'){engine.touch={x:0,z:0};engine.actions.boost=false;}}
+  // The pad glides to the thumb: wherever it lands in the zone is neutral.
+  function touchStart(e) {
+    if (paused || controlMode === 'tilt' || steeringPointer !== null) return;
+    e.preventDefault(); steeringPointer = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId);
+    const zone = e.currentTarget.getBoundingClientRect(), x = e.clientX - zone.left, y = e.clientY - zone.top;
+    thumb = { x, y, room: { left: e.clientX - 12, down: innerHeight - e.clientY - 12 } };
+    touchMove(e);
+  }
   function touchMove(e) {
-    if(paused||controlMode==='tilt'||(steeringPointer!==null&&steeringPointer!==e.pointerId))return;
-    steeringPointer=e.pointerId;
+    if (paused || !thumb || steeringPointer !== e.pointerId) return;
     e.preventDefault();
-    const rect = e.currentTarget.getBoundingClientRect(); e.currentTarget.setPointerCapture(e.pointerId);
-    const radius = Math.min(rect.width, rect.height) / 2;
-    const dx = e.clientX - rect.left - rect.width / 2, dz = e.clientY - rect.top - rect.height / 2;
-    const distance = Math.hypot(dx, dz), boost = distance > radius * (steeringBoost ? 1.02 : 1.18);
-    steeringBoost = boost; boostHeld = boost;
-    const scale = Math.max(radius, distance);
-    stick = distance < radius * .08 ? {x:0,z:0} : {x:dx/scale,z:dz/scale};
-    engine.touch={x:stick.x*sensitivity,z:stick.z*sensitivity}; engine.actions.boost = boostHeld;
+    const zone = e.currentTarget.getBoundingClientRect();
+    const read = readThumb(e.clientX - zone.left - thumb.x, e.clientY - zone.top - thumb.y, { room: thumb.room, boosting: steeringBoost });
+    if (read.boost && !steeringBoost) navigator.vibrate?.(9);
+    steeringBoost = boostHeld = read.boost; stick = { x: read.knob.x, z: read.knob.y };
+    engine.touch = { x: read.x * sensitivity, z: read.z * sensitivity }; engine.actions.boost = boostHeld;
   }
   function replayHost(guestShip) {
     const last = hud?.settings ?? fleet();
@@ -364,10 +369,10 @@
       {#if (hud?.time ?? 0) < 8 && !paused}<p class="keys"><kbd>W A S D</kbd> steer <kbd>Shift</kbd> boost <kbd>Space</kbd> climb <kbd>E</kbd> {flown.ability}</p>{/if}
       <div class="flight-instruments"><span><b data-testid="speed">{Math.round((FLIGHT_SPEED+(pilot?.boost ?? 0))*3.6)}</b> km/h</span><span><b data-testid="altitude">{Math.round((pilot?.y ?? 0)+4)}</b> m</span></div>
     </section>
-    {#if !paused && !hud?.over && !error}<div class="touch-controls">
-      {#if controlMode==='drag'}<button aria-label="Drag to steer" class:boost-active={steeringBoost} class="touch-pad" onpointerdown={touchMove} onpointermove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))touchMove(e);}} onpointerup={releaseSteering} onpointercancel={releaseSteering} onlostpointercapture={releaseSteering}><span class="touch-stick" style:transform={`translate(${stick.x*28}px,${stick.z*28}px)`}></span><span class="touch-boost-badge" aria-live="polite">{steeringBoost ? 'BOOST' : ''}</span></button>{:else}<button class="calibrate" disabled={tiltBusy} onclick={tiltEnabled ? ()=>tilt.calibrate() : enableTilt}>{tiltEnabled ? 'Calibrate tilt' : 'Enable tilt'}</button>{/if}
-      {#if (hud?.time ?? 0) < 7}<span class="touch-label">{controlMode==='drag' ? 'Drag to steer, pull past the ring to boost' : 'Tilt to steer'}</span>{/if}
-    </div><div class="flight-actions">
+    {#if !paused && !hud?.over && !error}{#if controlMode==='drag'}<div class="touch-controls" class:steering={thumb} role="group" aria-label="Steering area" onpointerdown={touchStart} onpointermove={touchMove} onpointerup={releaseSteering} onpointercancel={releaseSteering} onlostpointercapture={releaseSteering}>
+      <button aria-label="Drag to steer" class="touch-pad" class:boost-active={steeringBoost} class:held={thumb} style:left={thumb ? `${thumb.x}px` : null} style:top={thumb ? `${thumb.y}px` : null}><span class="touch-stick" style:transform={`translate(${stick.x*37}px,${stick.z*37}px)`}></span><span class="touch-boost-badge" aria-live="polite">{steeringBoost ? 'BOOST' : ''}</span></button>
+      {#if (hud?.time ?? 0) < 7 && !thumb}<span class="touch-label">Drag anywhere here to steer. Push past the ring to boost.</span>{/if}
+    </div>{:else}<div class="touch-controls tilt"><button class="calibrate" disabled={tiltBusy} onclick={tiltEnabled ? ()=>tilt.calibrate() : enableTilt}>{tiltEnabled ? 'Calibrate tilt' : 'Enable tilt'}</button></div>{/if}<div class="flight-actions">
       <button class="ability-button" class:ready={charge >= 1} class:active={(pilot?.ability ?? 0) > 0} aria-label={`${flown.ability}${charge >= 1 ? ', ready' : ', charging'}`} style:--charge={(pilot?.ability ?? 0) > 0 ? pilot.ability / flown.duration : charge} onpointerdown={e => { e.preventDefault(); engine?.triggerAbility(); }}><span>{flown.ability}</span><kbd>E</kbd></button>
       <button class="climb-button" aria-label="Hold to climb" class:held={liftHeld} onpointerdown={e=>holdAction(e,'lift')} onpointerup={()=>releaseAction('lift')} onpointercancel={()=>releaseAction('lift')} onlostpointercapture={()=>releaseAction('lift')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg><span>Climb</span></button>
     </div>{/if}

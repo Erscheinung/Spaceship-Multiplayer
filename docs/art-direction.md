@@ -48,3 +48,5 @@ Earlier art direction (Afterlight Skyway, November 2026) and its measurements re
 ## Motion
 
 Even frames matter more than many frames. `createFramePacer` in `quality.js` draws on an exact fraction of the screen's refresh (60 fps at 60, 120 and 240 Hz). Judge smoothness by the spread between drawn frames, not by the average.
+
+On phones the whole lower left steers and the ring comes to the thumb; it never asks the thumb to find it. Under boost the camera keeps pace, so speed never shrinks the ship.

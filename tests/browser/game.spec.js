@@ -89,6 +89,11 @@ test('mobile terminal fits and touch steering is available', async ({ page }) =>
   const turboSpeed = Number(await page.locator('[data-testid="speed"]').textContent());
   expect(turboSpeed).toBeGreaterThan(cruiseSpeed);
   await page.mouse.up(); await expect(page.locator('.touch-pad')).not.toHaveClass(/boost-active/);
+  // A thumb that lands beside the ring brings the ring to it, at rest.
+  expect(pad.x).toBeGreaterThan(30);
+  await page.mouse.move(60, pad.y - 40); await page.mouse.down();
+  await expect.poll(async () => { const moved = await page.locator('.touch-pad').boundingBox(); return Math.round(moved.x + moved.width / 2); }).toBe(60);
+  await page.mouse.up();
   await page.screenshot({ path: 'test-results/flight-mobile.png' });
   await page.setViewportSize({width:874,height:402});await page.screenshot({path:'test-results/flight-landscape.png'});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

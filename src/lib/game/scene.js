@@ -82,7 +82,7 @@ export function createScene(container, { clock, quality = detectQuality(), world
     finally { for (const o of culled) o.frustumCulled = true; for (const o of hidden) o.visible = false; stage.removeFromParent(); for (const o of [...stage.children]) stage.remove(o); }
   }
 
-  const look = new THREE.Vector3(), desired = new THREE.Vector3(), cameraUp = new THREE.Vector3(), sway = new THREE.Vector3();
+  const look = new THREE.Vector3(), desired = new THREE.Vector3(), cameraUp = new THREE.Vector3(), sway = new THREE.Vector3(), chased = new THREE.Vector3();
   const pose = { rise: .27, angle: 0, radius: 8, x: 0, y: 0 }; let swoop = 0, clockTime = 0;
   function orbit(frame, point, angle, radius, height) {
     const ahead = Math.cos(angle) * radius, aside = Math.sin(angle) * radius;
@@ -112,14 +112,18 @@ export function createScene(container, { clock, quality = detectQuality(), world
         const fov = 42; if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
         initialized = false;
       } else {
-        const back = (portrait ? 11.5 : 11.5) + surge * 1.4;
+        const back = 13 + surge * 1.5;
         desired.set(point.x - frame.forward.x * back + frame.up.x * 3.1, point.y - frame.forward.y * back + frame.up.y * 3.1, point.z - frame.forward.z * back + frame.up.z * 3.1);
         // Yield a little toward the centreline: the ship drifts across frame.
         desired.addScaledVector(sway.set(frame.right.x, frame.right.y, frame.right.z), -player.x * (portrait ? .035 : .1));
+        // Keep pace along the route, so speed alone never shrinks the ship; only
+        // turns and sideways moves are allowed to trail.
+        if (initialized) camera.position.addScaledVector(sway.set(frame.forward.x, frame.forward.y, frame.forward.z), (point.x - chased.x) * frame.forward.x + (point.y - chased.y) * frame.forward.y + (point.z - chased.z) * frame.forward.z);
+        chased.set(point.x, point.y, point.z);
         camera.position.lerp(desired, initialized ? 1 - Math.exp(-dt * 10) : 1);
         const ahead = worldPosition(player.x * (portrait ? .985 : .95), (player.y ?? 0) + .2, player.z - 20, time); look.set(ahead.x, ahead.y, ahead.z);
         camera.up.lerp(cameraUp.set(frame.up.x, frame.up.y, frame.up.z), initialized ? 1 - Math.exp(-dt * 5) : 1).normalize();
-        const fov = (portrait ? 76 : 63) + surge * 11;
+        const fov = (portrait ? 76 : 63) + surge * 8;
         camera.fov += (fov - camera.fov) * (initialized ? 1 - Math.exp(-dt * 4) : 1); initialized = true;
         if (swoop > 0) {
           // Launch: sweep from the hangar pose to the chase position in one move.
