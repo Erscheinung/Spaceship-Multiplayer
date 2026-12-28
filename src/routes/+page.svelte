@@ -12,7 +12,7 @@
   import { MusicController } from '$lib/audio/MusicController.js';
   import { DeliveryAudio } from '$lib/audio/DeliveryAudio.js';
   let canvas, engine, network, Engine, PeerSession;
-  let screen = 'menu', code = '', room = '', status = '', error = '', busy = false, ready = false, solo = false, host = true;
+  let screen = 'menu', code = '', room = '', status = '', error = '', busy = false, ready = false, graphicsLost = false, solo = false, host = true;
   const skies = LIGHTING_PRESET_OPTIONS.map(({ value, label }) => ({ value, label: value === 'golden' ? 'Sunset' : label }));
   let routeMode='delivery', difficulty='normal', shipColor='cyan', ship='swallowtail', world='postlands', warming=false, launching=false, optionsOpen=false, controlMode='drag', sensitivity=1, tilt, controlMessage='', boostHeld=false, liftHeld=false, stick={x:0,z:0}, thumb=null;
   let flags = [false, false], hud = null, copied = false, telemetry = { fps: 0, packetLoss: null }, replayPending = false;
@@ -103,7 +103,7 @@
     if (next?.over) { clearDamageFeedback(); releaseFlightControls(); music?.pause(); deliveryAudio?.stop(); }
   }
   function initEngine() {
-    try { engine = new Engine(canvas, { onHud: updateHud, onStats: stats => { telemetry = stats; }, onPause: togglePause, onError: fail, lightingPreset, settings: fleet(), paints }); veil = true; hold(); void unveil(); deliveryAudio?.prepare(); ready = true; frameShip(); }
+    try { engine = new Engine(canvas, { onHud: updateHud, onStats: stats => { telemetry = stats; }, onPause: togglePause, onError: fail, onGraphics: graphicsChanged, lightingPreset, settings: fleet(), paints }); veil = true; hold(); void unveil(); deliveryAudio?.prepare(); ready = true; frameShip(); }
     catch (e) { ready = false; error = `WebGL could not start. Enable hardware acceleration and reload. ${e.message}`; }
   }
   // Launch waits for shaders and textures, so the first seconds stay smooth.
@@ -152,6 +152,8 @@
     try { globalThis.localStorage?.setItem(LIGHTING_PRESET_STORAGE_KEY, next); } catch { /* private browsing/storage denial is harmless */ }
     engine?.setLightingPreset?.(next);
   }
+  // The run survives a dropped graphics context: it waits in the pause panel.
+  function graphicsChanged(ok) { if (!ok && playing) togglePause(true); graphicsLost = !ok; if (!playing) ready = ok; }
   function fail(message) { error = message; busy = false; status = ''; replayPending = false; clearDamageFeedback(); music?.pause(); deliveryAudio?.stop(); if (playing) { flags = [true, true]; engine?.setPaused(true); releaseFlightControls(); } }
   function start(settings = fleet()) {
     busy = false; screen = 'game'; hud = null; lastDelivery = null; flags = [false, false]; replayPending = false; telemetry = { fps: 0, packetLoss: null }; clearDamageFeedback();
@@ -379,7 +381,7 @@
     {#if paused || hud?.over || error}
       <div class="overlay"><div class="pause-panel" role="dialog" aria-modal="true" aria-label={hud?.over ? 'Run complete' : 'Flight paused'} tabindex="-1" use:focusModal>
         <h2>{error ? 'Signal lost.' : recovering ? 'Restoring your route.' : hud?.over ? delivery ? delivery.restored ? 'Back on the air.' : 'One more delivery?' : 'Good flight.' : 'Paused'}</h2>
-        <p role="status">{error || (recovering ? `${status} Your flight is held while the link recovers.` : hud?.over ? delivery ? delivery.restored ? 'Your mail reached Nightjar. The neighborhood can hear us again.' : 'Recover a letter, then fly it through the post hoop.' : 'Pick a ship and go again.' : solo ? 'Your run is paused.' : 'Both ships are paused. Each pilot must clear their own pause to resume.')}</p>
+        <p role="status">{error || (recovering ? `${status} Your flight is held while the link recovers.` : hud?.over ? delivery ? delivery.restored ? 'Your mail reached Nightjar. The neighborhood can hear us again.' : 'Recover a letter, then fly it through the post hoop.' : 'Pick a ship and go again.' : graphicsLost ? 'Your device paused the graphics. Bringing them back…' : solo ? 'Your run is paused.' : 'Both ships are paused. Each pilot must clear their own pause to resume.')}</p>
         {#if hud?.over && delivery?.restored}<figure class="delivery-postcard" aria-label="Postcard from Nightjar Radio"><div class="postcard-art" aria-hidden="true"><span class="postcard-moon">☾</span><span class="postcard-waves">)))</span><span class="postcard-aerial">╱│╲</span><span class="postcard-shop">NIGHTJAR<br/><b>RADIO</b></span><span class="postcard-stamp">✉<small>AFTERLIGHT<br/>DELIVERED</small></span></div><figcaption>“The neighborhood can hear us again.”<small>— Nightjar Radio · {delivery.grade ?? 'DELIVERED'} · {delivery.delivered ?? delivery.recovered} {(delivery.delivered ?? delivery.recovered) === 1 ? 'letter' : 'letters'}</small></figcaption></figure>{/if}
         <button class="music-toggle pause-music-toggle" class:muted={musicMuted} type="button" aria-pressed={musicMuted} aria-label={musicMuted ? 'Unmute music' : 'Mute music'} onclick={toggleMusic}>{musicMuted ? 'Music off' : 'Music on'}</button>
         {#if musicBlocked && !musicMuted}<p class="music-note" role="status">Music playback was blocked. Resume to try again.</p>{/if}
@@ -387,7 +389,7 @@
         {#if !hud?.over}<div class="control-settings"><Choice id="pause-steering" label="Steering" value={controlMode} onchange={changeControls} options={[{ value: 'drag', label: 'Drag pad' }, { value: 'tilt', label: 'Tilt phone' }]} />{#if controlMode==='tilt'}<button type="button" class="tilt-enable" disabled={tiltBusy} onclick={tiltEnabled ? ()=>tilt.calibrate() : enableTilt}>{tiltBusy ? 'Allow motion access…' : tiltEnabled ? 'Calibrate tilt' : 'Enable tilt'}</button>{/if}{#if controlMode==='drag'}<p class="setup-note">Pull beyond the pad’s outer ring to boost.</p>{/if}<label for="pause-sensitivity">Steering sensitivity</label><input id="pause-sensitivity" type="range" min="0.5" max="1.8" step="0.1" bind:value={sensitivity} style:--fill={(sensitivity - .5) / 1.3} />{#if controlMessage}<p class="setup-note" role="status">{controlMessage}</p>{/if}</div>
         <div class="control-settings"><Choice id="pause-lighting-preset" label="Time of day" value={lightingPreset} onchange={setLightingPreset} options={skies} />{#if lightingPreset === 'auto'}<p class="setup-note">Auto follows your device’s local time.</p>{/if}</div>
         {/if}{#if postcardBook.length}<div class="postcard-book" aria-label="Collected postcards">{#each postcardBook as card}<figure><div aria-hidden="true">{card === 'Nightjar Radio' ? '☾ )))' : card === 'Comet Coffee' ? '☄ ☕' : '✿ ☾'}</div><figcaption>{card}</figcaption></figure>{/each}</div>{/if}<div class="end-stats"><div><small>{delivery ? 'Route time' : 'Survived'}</small><strong>{time(hud?.time)}</strong></div><div><small>Score</small><strong>{hud?.score ?? 0}</strong></div></div>
-        {#if !hud?.over && !error}<button class="primary full" onclick={() => togglePause()} disabled={recovering || !flags[me]}>{recovering ? 'Restoring link…' : flags[me] ? 'Resume flight' : 'Waiting for wingmate'}</button>{/if}
+        {#if !hud?.over && !error}<button class="primary full" onclick={() => togglePause()} disabled={recovering || graphicsLost || !flags[me]}>{recovering ? 'Restoring link…' : graphicsLost ? 'One moment…' : flags[me] ? 'Resume flight' : 'Waiting for wingmate'}</button>{/if}
         {#if hud?.over && !error}<Hangar compact {ship} {world} color={shipColor} worldLocked={!host} disabled={replayPending} onchange={changeHangar} />{/if}
         {#if hud?.over}<button class="primary full" onclick={playAgain} disabled={replayPending || (!solo && !network?.connection?.open)}>{replayPending ? 'Waiting for wingmate…' : 'Play again'}</button>{/if}
         <button class="secondary full" onclick={menu}>Return to hangar</button>

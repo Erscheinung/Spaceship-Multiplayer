@@ -245,3 +245,4 @@ kbd{font:900 13px var(--body);padding:3px 8px;border-radius:7px;background:#ffff
 .delivery-postcard figcaption{margin-top:8px;font-size:15px;line-height:1.4}
 .delivery-postcard figcaption small{display:block;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (min-width:900px) and (max-width:1180px) and (pointer:fine){.keys{bottom:62px}}

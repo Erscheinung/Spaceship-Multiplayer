@@ -19,7 +19,7 @@ const REMOTE_MAX_EXTRAPOLATION = 0.2;
 const HANGAR = Object.freeze({ x: -4, y: 0, z: 8, boost: 0 });
 
 export class Engine {
-  constructor(container, { onHud, onPause, onError, onStats, lightingPreset = 'auto', settings = {}, paints = {} }) {
+  constructor(container, { onHud, onPause, onError, onGraphics = () => {}, onStats, lightingPreset = 'auto', settings = {}, paints = {} }) {
     this.settings = flightSettings(settings); this.paints = paints; this.hangarShips = new Map();
     this.world = createScene(container, { world: this.settings.world }); this.onHud = onHud; this.onPause = onPause; this.onStats = onStats;
     this.lightingPreset = normalizeLightingPreset(lightingPreset);
@@ -42,9 +42,15 @@ export class Engine {
     this.keyup = e => this.keys.delete(e.code);
     this.blur = () => { this.keys.clear(); this.touch = { x: 0, z: 0 }; this.actions = { boost:false, lift:false }; if (this.mode !== 'attract' && !this.paused && !this.state?.over) this.onPause(true); };
     this.visibility = () => { if (document.hidden) this.blur(); };
-    this.contextLost = e => { e.preventDefault(); this.setPaused(true); onError('WebGL context lost. Reload the page to restore graphics.'); };
+    // Phones drop the GPU context when memory is short or the app is switched
+    // away. Hold the run, then warm the rebuilt GPU state before it resumes.
+    this.contextLost = e => { e.preventDefault(); this.setPaused(true); this.lost = true; onGraphics(false); };
+    this.contextBack = () => { this.world.resetCamera(); this.ready = this.warm().then(() => { this.lost = false; if (this.destroyed) return;
+      // A paused loop draws nothing, so repaint the held moment once.
+      if (this.paused) { this.draw(0); this.world.render(this.renderTime(), this.renderPlayer() ?? HANGAR, 0, this.state?.settings?.difficulty === 'brutal'); }
+      onGraphics(true); }); };
     window.addEventListener('keydown', this.keydown); window.addEventListener('keyup', this.keyup); window.addEventListener('blur', this.blur); document.addEventListener('visibilitychange', this.visibility);
-    this.world.renderer.domElement.addEventListener('webglcontextlost', this.contextLost);
+    this.world.renderer.domElement.addEventListener('webglcontextlost', this.contextLost); this.world.renderer.domElement.addEventListener('webglcontextrestored', this.contextBack);
     this.pacer = createFramePacer(); this.frame = this.frame.bind(this); this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
     this.ready = this.warm();
   }
@@ -352,6 +358,6 @@ export class Engine {
   destroy() {
     this.destroyed = true; cancelAnimationFrame(this.raf); clearInterval(this.inputTimer);
     window.removeEventListener('keydown', this.keydown); window.removeEventListener('keyup', this.keyup); window.removeEventListener('blur', this.blur); document.removeEventListener('visibilitychange', this.visibility);
-    this.world.renderer.domElement.removeEventListener('webglcontextlost', this.contextLost); this.deliveryVisuals.dispose(); this.releaseAll(); for (const list of this.free.values()) for (const o of list) disposeObject(o); new Set([...this.ships, ...this.hangarShips.values()]).forEach(ship => ship.dispose()); this.projectiles.dispose(); this.world.dispose();
+    this.world.renderer.domElement.removeEventListener('webglcontextlost', this.contextLost); this.world.renderer.domElement.removeEventListener('webglcontextrestored', this.contextBack); this.deliveryVisuals.dispose(); this.releaseAll(); for (const list of this.free.values()) for (const o of list) disposeObject(o); new Set([...this.ships, ...this.hangarShips.values()]).forEach(ship => ship.dispose()); this.projectiles.dispose(); this.world.dispose();
   }
 }
