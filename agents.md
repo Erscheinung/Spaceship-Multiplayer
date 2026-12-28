@@ -193,3 +193,12 @@ Keep the current renderer budgets and simple phone controls. These ideas are hyp
   - Center flight corridor: 122px+ wide completely unobstructed window from top to bottom, removing any cross-screen banners blocking the road and obstacles.
   - Compact encounter card sits at `top: 122px`, right under the timer and pause button, displaying recovered mail, bulbs, postcards, and 2-line encounter instructions.
 - Verification: 71 unit tests pass; `svelte-check` reports 0 errors and 0 warnings; production Vercel build succeeds; mobile browser test (`tests/browser/game.spec.js`) passes and bounding-box analysis confirms exact pixel alignment for both columns and open center corridor.
+
+## Hanging Postlands, Lantern Circuit and three ships — December 29, 2026
+- The owner chose the Hanging Postlands concept, asked for Lantern Circuit as a second playable world, for all three ships to be selectable at the start of every round by swiping, for unique mechanics and animation per ship, and for no stutter even on phones. Worlds and ship models were built by Astra 6.3 (high) against `docs/world-contract.md` in separate clones; engine, simulation, networking, interface, performance and art review were done in the coordinating session.
+- The previous single city (road.js, storefronts.js, materialAtlas.js, tower/skyline code and its atlas) was retired. It remains in git history.
+- Protocol is `neon-wing-city-v9`: ship and world travel in settings; the guest picks a ship when joining and on the results screen.
+- Kept rules: forward-only auto-fire, obstacles never vanish, unlimited solo hull, clear phone centre, host-authoritative co-op, boost is free and unlimited. New: abilities have their own self-recharging charge, and the edge of the flight corridor is a soft cushion instead of a damage wall.
+- Encounter placement is now analytic and budgeted. The old search could stall a tick for about 110 ms.
+- Audio device creation moved out of the launch tap (it was a 134 ms hitch on a slowed CPU).
+- Next: rooftop landings, spring pads and gates, deliver-and-relaunch loop, chapters and route stamps. Physical phone performance still needs checking.
