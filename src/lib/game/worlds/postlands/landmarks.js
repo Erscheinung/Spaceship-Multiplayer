@@ -3,7 +3,7 @@ import { Masonry } from './masonry.js';
 import { card, ring, transform, roof, pilaster } from './islands.js';
 
 const stone=[3,1],plaster=[2,1],walnut=[2,2],iron=[7,6],gold=[6,6],red=[3,2],
-  glow=[7,4],flowers=[6,2,2,2],wisteria=[4,2,2,2],rail=[6,5],cream=[1,1,1],
+  glow=[7,4],flowers=[6,2,2,2],canvas=[7,5],wisteria=[4,2,2,2],rail=[6,5],cream=[1,1,1],
   vermilion=[.92,.082,.038],amber=[1,.49,.094],cool=[.61,.64,.8];
 
 // Work from the deck up. Recess the four walls so the trim and projecting
@@ -133,14 +133,17 @@ function mill(k){
   });
   for(const h of [.16,4,9.62]) ledge(k,4.62,5.55,h);
   roof(k,4.33,5.31,9.71,1.46,true,false);
+  // Striped canvas on a wooden lattice, so the sails stand off the wall.
   for(let j=0;j<4;j++){
     const m=new THREE.Matrix4().makeRotationZ(.49+j*Math.PI/2).setPosition(0,7.05,3.14);
     k.at(m,()=>{
-      k.box(0,1.34,0,.12,2.77,.11,walnut);
-      k.quad([.04,.31,.02],[.54,.65,.02],[.94,2.53,.02],[.04,2.68,.02],plaster);
+      k.box(0,1.42,0,.15,2.9,.12,walnut);
+      k.quad([.05,.5,.03],[1.02,.5,.03],[1.12,2.72,.03],[.05,2.72,.03],canvas);
+      k.box(1.07,1.61,.03,.09,2.3,.08,walnut);
+      for(const y of [.5,1.24,1.98,2.74]) k.box(.55,y,.06,1.1,.08,.07,walnut);
     });
   }
-  k.box(0,7.05,3.1,.45,.45,.33,gold);
+  k.box(0,7.05,3.17,.62,.62,.36,gold);k.box(0,7.05,3.37,.3,.3,.12,red);
 }
 function crossing(k,redBridge){
   const z=redBridge?1.49:.79,n=24;

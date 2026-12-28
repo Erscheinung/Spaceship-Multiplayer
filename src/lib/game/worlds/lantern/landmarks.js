@@ -259,24 +259,31 @@ function trambridge(k, b, detail) {
   }
 }
 
+// A covered market gallery over the street: lit paper screens between posts,
+// a tiled eave, a scalloped valance and a row of lanterns. The solid mass is
+// exactly the collision box; everything below it is cloth and paper.
 function lanternspan(k, b, detail) {
-  const w = b.width, d = b.depth, h = b.height;
-  k.box(0, 0, 0, w, h, d, tile(14), WOOD);
-  k.box(0, .92, 0, w, .18, d + .05, tile(12), ROSE);
-  k.box(0, -.88, 0, w, .13, d + .06, tile(17), TEAL);
-  for (const x of [-14.6, 14.6]) k.box(x, -1.4, 0, 1.36, 5.2, d + .1, tile(14), WOOD);
-  // Hang the warm pictograms below the beam.  They are soft decoration and
-  // stay well clear of the collision box's hard volume.
-  if (detail > .5) {
-    for (const x of [-11, -7, -3, 1, 5, 9, 13]) {
-      k.box(x, -1.42, 0, .055, .7, .055, tile(14), DARK);
-      frontQuad(k, .76, -2.28, -1.34, -d / 2 - .07, 18, NIGHT, x);
-      frontQuad(k, .76, -2.28, -1.34, d / 2 + .07, 18, NIGHT, x);
+  const w = b.width, d = b.depth, h = b.height, bays = 10, bay = w / bays, faces = detail > .5 ? [1, -1] : [1];
+  k.box(0, 0, 0, w, h, d, tile(14), WARM);
+  k.box(0, h / 2 + .1, 0, w + .3, .2, d + .5, tile(12), CREAM);
+  k.box(0, h / 2 - .13, 0, w, .12, d + .16, tile(17), GOLD);
+  k.box(0, -h / 2 + .1, 0, w, .2, d + .16, tile(17), TEAL);
+  for (const s of faces) {
+    const z = s * (d / 2 + .01);
+    for (let i = 0; i < bays; i++) {
+      const x = -w / 2 + bay * (i + .5);
+      frontQuad(k, bay - .3, -h / 2 + .2, h / 2 - .2, z, i % 3 === 1 ? 3 : 1, [1, 1, 1], x);
+      k.box(x - bay / 2, 0, s * (d / 2 + .05), .26, h - .3, .12, tile(14), ROSE);
+      frontQuad(k, bay, -h / 2 - .62, -h / 2 + .06, z, 30, i % 2 ? CREAM : [1, 1, 1], x);
     }
+    for (const x of [-10.5, -4.5, 1.5, 7.5, 13]) frontQuad(k, 1.15, -2.95, -1.7, z * .6, 18, NIGHT, x);
   }
-  // End posts live outside the flight corridor and visually explain the span.
-  k.box(-14.25, -.8, 0, .4, 1.7, d + .25, tile(14), WOOD);
-  k.box(14.25, -.8, 0, .4, 1.7, d + .25, tile(14), WOOD);
+  // Posts stand outside the flight lane and carry the span to the street.
+  for (const x of [-14.35, 14.35]) {
+    k.box(x, -3.4, 0, .9, 5.2, d - .1, tile(11), WARM);
+    k.box(x, -1.35, 0, 1.25, .3, d + .3, tile(17), GOLD);
+    k.box(x, -5.9, 0, 1.3, .5, d + .4, tile(10), WARM);
+  }
 }
 
 export function landmark(piece, material, detail = 1) {
