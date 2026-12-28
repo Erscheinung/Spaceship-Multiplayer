@@ -15,13 +15,13 @@ Fly a courier ship through painted cities above the clouds, alone or with a frie
 
 Swipe (or use the arrows) to change ship in the hangar and again on every results screen. All models are built in code; the painted texture sheets are original to this project.
 
-## Live preview
+![The hangar: Swallowtail hovering over the Hanging Postlands](docs/screenshots/hangar.jpg)
 
-[![Animated Neon Wing landing page preview](docs/screenshots/neon-wing-home.gif)](https://spaceship-multiplayer.vercel.app)
+| Hanging Postlands | Lantern Circuit |
+| --- | --- |
+| ![Flying between floating towns](docs/screenshots/hanging-postlands.jpg) | ![Mail Call over the night market](docs/screenshots/lantern-circuit.jpg) |
 
-<p align="center"><a href="https://spaceship-multiplayer.vercel.app"><strong>▶ Play Neon Wing live</strong></a></p>
-
-The preview is captured from the deployed home page, including the ships moving through the background. [Open the static screenshot fallback](docs/screenshots/neon-wing-home.png) if your Markdown viewer does not animate GIFs.
+**[Play Neon Wing](https://spaceship-multiplayer.vercel.app)**
 
 ## Run locally
 
@@ -49,6 +49,7 @@ The music mute switch also silences the original synthesized release, collection
 | Action | Control |
 | --- | --- |
 | Change ship | Swipe, arrow buttons or ← → in the hangar and on the results screen |
+| Change world | Tap its name, or ↑ ↓ in the hangar |
 | Ability | E, or the round ability button |
 | Steer | WASD or arrow keys; A/D bank into turns |
 | Boost | Hold Shift; release to coast back to cruise |

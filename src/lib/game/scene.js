@@ -11,6 +11,10 @@ import { createAtmosphere } from './atmosphere.js';
 import { detectQuality, createResolutionGovernor } from './quality.js';
 import { WORLD_MODULES } from './worlds/index.js';
 
+// Hangar camera per world: turn around the ship, and height over distance.
+// The Postlands look out to open sky, Lantern Circuit looks down its street.
+const HANGAR_VIEW = { postlands: [.52, .27], lantern: [-.32, -.08] };
+
 export function createScene(container, { clock, quality = detectQuality(), world = 'postlands' } = {}) {
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xa5ddd6, 80, 260);
   // The phone tier renders straight to the canvas: tile GPUs resolve MSAA
@@ -78,6 +82,11 @@ export function createScene(container, { clock, quality = detectQuality(), world
   }
 
   const look = new THREE.Vector3(), desired = new THREE.Vector3(), cameraUp = new THREE.Vector3(), sway = new THREE.Vector3();
+  const pose = { rise: .27, angle: 0, radius: 8, x: 0, y: 0 }; let swoop = 0, clockTime = 0;
+  function orbit(frame, point, angle, radius, height) {
+    const ahead = Math.cos(angle) * radius, aside = Math.sin(angle) * radius;
+    for (const k of ['x', 'y', 'z']) desired[k] = point[k] - frame.forward[k] * ahead + frame.right[k] * aside + frame.up[k] * height;
+  }
   setWorld(world);
   return {
     scene, renderer, camera, quality, setWorld, warm, acquireObstacle, releaseObstacle, governor,
@@ -87,20 +96,20 @@ export function createScene(container, { clock, quality = detectQuality(), world
       const distance = time * FLIGHT_SPEED - player.z, frame = courseFrame(distance), point = worldPosition(player.x, player.y ?? 0, player.z, time);
       const boost = player.boost ?? 0, surge = Math.max(0, boost - 25) / 35;
       if (hangar) {
-        // Hangar view: a slow three-quarter pass around the ship on show.
-        // The view is offset so the ship sits in the middle of the free stage,
-        // whatever shape the panels leave for it.
-        const a = .62 + Math.sin(hangar.time * .28) * .34, w = container.clientWidth, h = container.clientHeight, stage = hangar.stage;
-        const free = Math.min(stage.w * w, stage.h * h * 1.75) / h, r = 4.9 / (Math.tan(Math.PI * 21 / 180) * Math.max(.3, free));
-        const ahead = Math.cos(a) * r, aside = Math.sin(a) * r;
-        desired.set(point.x - frame.forward.x * ahead + frame.right.x * aside + frame.up.x * r * .44, point.y - frame.forward.y * ahead + frame.right.y * aside + frame.up.y * r * .44, point.z - frame.forward.z * ahead + frame.right.z * aside + frame.up.z * r * .44);
+        // Hangar view: a slow three-quarter look around the hovering ship. The
+        // view is offset so the ship sits in the space the interface leaves.
+        const w = container.clientWidth, h = container.clientHeight, stage = hangar.stage;
+        const free = Math.min(stage.w * w, stage.h * h * 1.75) / h;
+        const [turn, rise] = HANGAR_VIEW[currentId] ?? HANGAR_VIEW.postlands;
+        pose.angle = turn + Math.sin(hangar.time * .13) * .22; pose.rise = rise; pose.radius = 4.7 / (Math.tan(Math.PI * 21 / 180) * Math.max(.3, free));
+        pose.x = .5 - stage.x; pose.y = .5 - stage.y; swoop = 1;
+        orbit(frame, point, pose.angle, pose.radius, pose.radius * pose.rise);
         look.set(point.x, point.y, point.z);
-        camera.setViewOffset(w, h, (.5 - stage.x) * w, (.5 - stage.y) * h, w, h);
+        camera.setViewOffset(w, h, pose.x * w, pose.y * h, w, h);
         camera.position.copy(desired); camera.up.set(0, 1, 0);
         const fov = 42; if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
         initialized = false;
       } else {
-        if (camera.view?.enabled) camera.clearViewOffset();
         const back = (portrait ? 11.5 : 11.5) + surge * 1.4;
         desired.set(point.x - frame.forward.x * back + frame.up.x * 3.1, point.y - frame.forward.y * back + frame.up.y * 3.1, point.z - frame.forward.z * back + frame.up.z * 3.1);
         // Yield a little toward the centreline: the ship drifts across frame.
@@ -109,11 +118,21 @@ export function createScene(container, { clock, quality = detectQuality(), world
         const ahead = worldPosition(player.x * (portrait ? .985 : .95), (player.y ?? 0) + .2, player.z - 20, time); look.set(ahead.x, ahead.y, ahead.z);
         camera.up.lerp(cameraUp.set(frame.up.x, frame.up.y, frame.up.z), initialized ? 1 - Math.exp(-dt * 5) : 1).normalize();
         const fov = (portrait ? 76 : 63) + surge * 11;
-        camera.fov += (fov - camera.fov) * (initialized ? 1 - Math.exp(-dt * 4) : 1); camera.updateProjectionMatrix(); initialized = true;
+        camera.fov += (fov - camera.fov) * (initialized ? 1 - Math.exp(-dt * 4) : 1); initialized = true;
+        if (swoop > 0) {
+          // Launch: sweep from the hangar pose to the chase position in one move.
+          swoop = Math.max(0, swoop - dt / 1.15); const e = swoop * swoop * (3 - 2 * swoop), w = container.clientWidth, h = container.clientHeight;
+          orbit(frame, point, pose.angle * e, back + (pose.radius - back) * e, 3.1 + (pose.radius * pose.rise - 3.1) * e);
+          camera.position.copy(desired); camera.fov = fov + (42 - fov) * e;
+          look.lerp(sway.set(point.x, point.y, point.z), e); camera.up.lerp(sway.set(0, 1, 0), e).normalize();
+          if (swoop > 0) camera.setViewOffset(w, h, pose.x * w * e, pose.y * h * e, w, h); else camera.clearViewOffset();
+        }
+        camera.updateProjectionMatrix();
       }
       const lighting = atmosphere.update(camera, point);
       camera.lookAt(look); camera.updateMatrixWorld();
-      current.update({ distance, time, dt, night: lighting.night, gold: lighting.gold, camera, point, boost: surge, jumped: frames === 0 });
+      clockTime += dt;
+      current.update({ distance, time: clockTime, dt, night: lighting.night, gold: lighting.gold, camera, point, boost: surge, jumped: frames === 0 });
       sight.visible = brutal && !hangar;
       if (sight.visible) { const aim = worldPosition(player.x, player.y ?? 0, player.z - 35, time); sight.position.set(aim.x, aim.y, aim.z); sight.quaternion.copy(camera.quaternion); }
       renderer.shadowMap.needsUpdate = frames++ % quality.shadowEvery === 0;

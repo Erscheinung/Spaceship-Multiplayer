@@ -11,7 +11,7 @@ const page = await context.newPage(), errors = [];
 page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text().slice(0, 300)));
 await page.addInitScript(([world, ship]) => localStorage.setItem('neon-wing.hangar', JSON.stringify({ world, ship, color: 'cyan' })), [world, ship]);
 await page.goto(url); const loadStart = Date.now();
-await page.getByRole('button', { name: 'Fly solo' }).waitFor({ timeout: 40000 }); const readyMs = Date.now() - loadStart;
+await page.waitForFunction(() => document.querySelector('.menu') && !document.querySelector('.menu.busy'), null, { timeout: 40000 }); const readyMs = Date.now() - loadStart;
 const cdp = await context.newCDPSession(page); if (phone) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 await page.evaluate(() => { const f = window.__frames = []; let last = 0; const step = now => { if (last) f.push([now, now - last]); last = now; requestAnimationFrame(step); }; requestAnimationFrame(step);
   window.__long = []; new PerformanceObserver(l => l.getEntries().forEach(e => window.__long.push([e.startTime, e.duration]))).observe({ entryTypes: ['longtask'] }); });

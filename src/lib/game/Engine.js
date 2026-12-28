@@ -6,16 +6,20 @@ import { createProjectiles } from './projectiles.js';
 import { worldPosition, courseFrame, FLIGHT_SPEED, cityObstacles } from './course.js';
 import { SHIP_COLORS, flightSettings } from './settings.js';
 import { normalizeLightingPreset } from './atmosphere.js';
-import { shipSpec } from './ships.js';
+import { SHIPS, SHIP_IDS, shipSpec } from './ships.js';
 import { Simulation, STEP, CRUISE_SPEED, advanceFlight } from './simulation.js';
 import { createDeliveryVisuals } from './deliveryVisuals.js';
 
 const REMOTE_INTERPOLATION_DELAY = 0.1;
 const REMOTE_MAX_EXTRAPOLATION = 0.2;
 
+// Where solo pilots spawn. The menu shows the ship hovering exactly here, so
+// launching only moves the camera.
+const HANGAR = Object.freeze({ x: -4, y: 0, z: 8, boost: 0 });
+
 export class Engine {
-  constructor(container, { onHud, onPause, onError, onStats, lightingPreset = 'auto', settings = {} }) {
-    this.settings = flightSettings(settings);
+  constructor(container, { onHud, onPause, onError, onStats, lightingPreset = 'auto', settings = {}, paints = {} }) {
+    this.settings = flightSettings(settings); this.paints = paints; this.hangarShips = new Map();
     this.world = createScene(container, { world: this.settings.world }); this.onHud = onHud; this.onPause = onPause; this.onStats = onStats;
     this.lightingPreset = normalizeLightingPreset(lightingPreset);
     this.setLightingPreset(this.lightingPreset);
@@ -63,15 +67,22 @@ export class Engine {
     this.raf = requestAnimationFrame(this.frame);
   }
   input() { const turbo = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.actions.boost; return { x: Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft')) + this.touch.x, z: Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp')) + this.touch.z, boost:turbo, turbo, cruise:true, lift:this.keys.has('Space') || this.actions.lift, ability: performance.now() < this.abilityUntil }; }
-  // Rebuilds only the pilots whose ship or colour actually changed.
+  // The local pilot's ships stay built, so a swipe only shows and hides them.
+  shipFor(owner, type, color) {
+    const key = `${type}:${color}`, stored = owner === 0 ? this.hangarShips.get(type) : null;
+    if (stored?.key === key) return stored;
+    const ship = createShip(type, { color: SHIP_COLORS[color], owner, quality: this.world.quality });
+    ship.key = key; ship.type = type; ship.group.visible = false; this.world.scene.add(ship.group);
+    if (owner === 0) { stored?.dispose(); this.hangarShips.set(type, ship); }
+    return ship;
+  }
   applyFleet(settings, solo = false) {
     const { ships, colors } = flightSettings(settings);
     ships.forEach((type, i) => {
-      const key = `${type}:${colors[i]}`;
-      if (this.ships[i]?.key === key) return;
-      this.ships[i]?.dispose();
-      const ship = createShip(type, { color: SHIP_COLORS[colors[i]], owner: i, quality: this.world.quality });
-      ship.key = key; ship.type = type; ship.group.visible = i === 0 || !solo; this.world.scene.add(ship.group); this.ships[i] = ship;
+      const before = this.ships[i]; if (before?.key === `${type}:${colors[i]}`) return;
+      const ship = this.shipFor(i, type, colors[i]);
+      if (i && before) before.dispose(); else if (before) before.group.visible = false;
+      ship.group.visible = i === 0 || !solo; this.ships[i] = ship;
     });
   }
   setWorld(id) {
@@ -79,8 +90,10 @@ export class Engine {
     this.releaseAll(); this.world.setWorld(id); this.ready = this.warm();
   }
   warm() {
+    for (const type of SHIP_IDS) if (!this.hangarShips.has(type)) this.shipFor(0, type, Object.hasOwn(SHIP_COLORS, this.paints[type]) ? this.paints[type] : SHIPS[type].accent);
+    const fleet = [...this.hangarShips.values()].map(ship => ship.group);
     const samples = [this.pooled('r', 'orb', () => makeRock(1)), this.pooled('p', 'rate', () => makePickup('rate')), this.pooled('p', 'spread', () => makePickup('spread')), this.pooled('e', 'burst', () => makeImpactBurst(COLORS.cyan))];
-    return this.world.warm(samples).then(() => samples.forEach((o, i) => this.recycle(['r:orb', 'p:rate', 'p:spread', 'e:burst'][i], o))).catch(() => {});
+    return this.world.warm([...samples, ...fleet]).then(() => samples.forEach((o, i) => this.recycle(['r:orb', 'p:rate', 'p:spread', 'e:burst'][i], o))).catch(() => {});
   }
   // Hangar carousel: slide the chosen ship in from the swipe direction.
   preview(settings, direction = 1) {
@@ -110,7 +123,7 @@ export class Engine {
     cancelAnimationFrame(this.raf); clearInterval(this.inputTimer);
     this.mode = 'attract'; this.network = null; this.sim = null; this.state = null; this.paused = false; this.localId = 0; this.previousPlayers = null; this.predictedPlayer = null; this.keys.clear();
     this.releaseAll(); this.projectiles.begin(); this.projectiles.end(); this.deliveryVisuals.update({ delivery: null, players: [], time: 0, dt: 0 });
-    this.hangar.entry = 1; this.preview(settings); this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
+    this.attractTime = 0; this.hangar.entry = 1; this.preview(settings); this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
   }
   receiveInput(input) { this.sim?.setInput(1, input); this.remoteInputTime = performance.now(); }
   receiveSnapshot(state) {
@@ -162,10 +175,8 @@ export class Engine {
   }
   frame(now) {
     if (this.paused || this.destroyed) return;
-    // The terminal needs only 30 rendered frames/sec; leave room for a second peer to initialize.
-    if (this.mode === 'attract' && now - this.last < 1000 / 31) { this.raf = requestAnimationFrame(this.frame); return; }
     const elapsed = now - this.last, dt = Math.min(elapsed / 1000, 0.1); this.last = now;
-    if (this.mode !== 'attract') this.world.governor.sample(elapsed);
+    this.world.governor.sample(elapsed);
     if (this.mode === 'host') {
       this.accumulator += dt; this.sim.setInput(0, this.input());
       const inputGrace = Math.min(1000, Math.max(300, (this.network?.rtt ?? 100) * 2));
@@ -186,7 +197,7 @@ export class Engine {
       this.accumulator = Math.min(this.accumulator, STEP);
     }
     if (this.mode === 'attract') { const h = this.hangar; h.time += dt; h.entry *= Math.exp(-dt * 6); h.ability = Math.max(0, (h.ability ?? 0) - dt); }
-    this.attractTime += dt; this.statsClock += dt; this.statsFrames++;
+    this.statsClock += dt; this.statsFrames++;
     if (this.statsClock >= .5) {
       const network = this.network?.telemetry?.() ?? this.networkStats;
       this.onStats?.({ fps: Math.round(this.statsFrames / this.statsClock), packetLoss: network?.packetLoss ?? null, rtt: network?.rtt ?? null });
@@ -197,7 +208,7 @@ export class Engine {
       this.presentationOffset.x *= smoothing; this.presentationOffset.y *= smoothing; this.presentationOffset.z *= smoothing;
       this.advanceRemotePresentation(now);
     }
-    this.draw(dt); this.world.render(this.renderTime(), this.renderPlayer(), dt, this.state?.settings?.difficulty === 'brutal', this.mode === 'attract' ? this.hangar : null);
+    this.draw(dt); this.world.render(this.renderTime(), this.renderPlayer() ?? HANGAR, dt, this.state?.settings?.difficulty === 'brutal', this.mode === 'attract' ? this.hangar : null);
     if (this.state?.over) { this.setPaused(true); return; }
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -271,11 +282,11 @@ export class Engine {
       const ship = model.group;
       if (attract) {
         ship.visible = i === 0; if (i) return;
-        const h = this.hangar, slide = h.entry * h.direction * 9, point = worldPosition(slide, Math.sin(h.time * 1.4) * .12, 7, time);
-        ship.position.set(point.x, point.y, point.z); orient(ship, 7);
+        const h = this.hangar, slide = h.entry * h.direction * 9, point = worldPosition(HANGAR.x + slide, HANGAR.y + Math.sin(h.time * 1.4) * .12, HANGAR.z, time);
+        ship.position.set(point.x, point.y, point.z); orient(ship, HANGAR.z);
         ship.rotateZ(-h.entry * h.direction * .9 + Math.sin(h.time * .9) * .07); ship.scale.setScalar(1);
         const spec = shipSpec({ ship: model.type }), ability = h.ability > 0 ? Math.min(spec.duration, h.ability) : 0;
-        model.update({ time, dt, x: 0, vx: 0, vy: 0, boost: 25, surge: ability ? .8 : .1, ability, abilityDir: 1, abilityTime: ability ? spec.duration - ability : 0, duration: spec.duration, charge: 1, invulnerable: false, night });
+        model.update({ time: h.time, dt, x: 0, vx: 0, vy: 0, boost: 25, surge: ability ? .8 : .1, ability, abilityDir: 1, abilityTime: ability ? spec.duration - ability : 0, duration: spec.duration, charge: 1, invulnerable: false, night });
         return;
       }
       const remote = this.mode === 'client' && i !== this.localId;
@@ -306,7 +317,7 @@ export class Engine {
         place(slot.view, entity.x, entity.y ?? 0, entity.z + speed(entity) * age); update(slot.view, entity, slot);
       }
     };
-    for (const b of this.state?.obstacles ?? (attract ? [] : cityObstacles(time, undefined, this.settings.world))) {
+    for (const b of this.state?.obstacles ?? cityObstacles(time, undefined, this.settings.world)) {
       const key = 't' + b.id; alive.add(key); let slot = this.objects.get(key);
       if (!slot) { slot = { view: this.world.acquireObstacle(b.type), obstacle: b.type }; this.objects.set(key, slot); }
       place(slot.view, b.x, b.kind === 'gate' ? b.y : 0, b.z + FLIGHT_SPEED * age);
@@ -330,6 +341,6 @@ export class Engine {
   destroy() {
     this.destroyed = true; cancelAnimationFrame(this.raf); clearInterval(this.inputTimer);
     window.removeEventListener('keydown', this.keydown); window.removeEventListener('keyup', this.keyup); window.removeEventListener('blur', this.blur); document.removeEventListener('visibilitychange', this.visibility);
-    this.world.renderer.domElement.removeEventListener('webglcontextlost', this.contextLost); this.deliveryVisuals.dispose(); this.releaseAll(); for (const list of this.free.values()) for (const o of list) disposeObject(o); this.ships.forEach(ship => ship.dispose()); this.projectiles.dispose(); this.world.dispose();
+    this.world.renderer.domElement.removeEventListener('webglcontextlost', this.contextLost); this.deliveryVisuals.dispose(); this.releaseAll(); for (const list of this.free.values()) for (const o of list) disposeObject(o); new Set([...this.ships, ...this.hangarShips.values()]).forEach(ship => ship.dispose()); this.projectiles.dispose(); this.world.dispose();
   }
 }

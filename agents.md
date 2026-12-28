@@ -202,3 +202,4 @@ Keep the current renderer budgets and simple phone controls. These ideas are hyp
 - Encounter placement is now analytic and budgeted. The old search could stall a tick for about 110 ms.
 - Audio device creation moved out of the launch tap (it was a 134 ms hitch on a slowed CPU).
 - Next: rooftop landings, spring pads and gates, deliver-and-relaunch loop, chapters and route stamps. Physical phone performance still needs checking.
+- Owner feedback on the first hangar: a cream card over the scene looked out of place and the menu stuttered. The card was removed (see Interface in docs/art-direction.md). The menu had been capped at 31 fps; it now runs at the display rate. Measure drawn frames, not browser ticks.

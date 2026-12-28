@@ -1,6 +1,6 @@
 <script>
   import { SHIPS, SHIP_IDS } from '$lib/game/ships.js';
-  import { SHIP_COLORS, WORLDS } from '$lib/game/settings.js';
+  import { WORLDS } from '$lib/game/settings.js';
   // One picker, two sizes. `full` leaves its stage empty because the live 3D
   // ship flies behind it; `compact` (between rounds) shows a portrait.
   export let ship = 'swallowtail';
@@ -15,14 +15,13 @@
   let origin = null, drag = 0;
   $: index = SHIP_IDS.indexOf(ship);
   $: spec = SHIPS[ship];
+  $: near = step => SHIP_IDS[(index + step + SHIP_IDS.length) % SHIP_IDS.length];
   function choose(step) {
     if (disabled) return;
-    ship = SHIP_IDS[(index + step + SHIP_IDS.length) % SHIP_IDS.length];
+    ship = near(step);
     onchange({ ship, world, color, direction: step });
   }
-  function pick(id) { const step = Math.sign(SHIP_IDS.indexOf(id) - index); if (step && !disabled) { ship = id; onchange({ ship, world, color, direction: step }); } }
   function setWorld(id) { if (!worldLocked && !disabled && id !== world) { world = id; onchange({ ship, world, color, direction: 0 }); } }
-  function setColor(id) { if (!disabled) { color = id; onchange({ ship, world, color, direction: 0 }); } }
   function down(e) { if (disabled || e.button > 0) return; origin = { x: e.clientX, y: e.clientY }; drag = 0; e.currentTarget.setPointerCapture?.(e.pointerId); }
   function move(e) { if (origin) drag = e.clientX - origin.x; }
   function up(e) {
@@ -41,22 +40,15 @@
   <div class="hangar-stage" role="group" aria-label={`${spec.name}. Swipe or use the arrow keys to change ship`} tabindex="0" onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => { origin = null; drag = 0; }}>
     {#if compact}{#key ship}<img src={`/ships/${ship}.webp`} alt="" draggable="false" style:transform={`translateX(${drag * .4}px)`} />{/key}{/if}
   </div>
-  <button class="hangar-arrow previous" type="button" aria-label="Previous ship" onclick={() => choose(-1)} {disabled}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
-  <button class="hangar-arrow next" type="button" aria-label="Next ship" onclick={() => choose(1)} {disabled}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
-  <div class="hangar-dots">{#each SHIP_IDS as id}<button type="button" aria-label={SHIPS[id].name} aria-pressed={id === ship} onclick={() => pick(id)} {disabled}></button>{/each}</div>
-
+  <button class="hangar-arrow previous" type="button" aria-label="Previous ship" onclick={() => choose(-1)} {disabled}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg><span>{SHIPS[near(-1)].name}</span></button>
+  <button class="hangar-arrow next" type="button" aria-label="Next ship" onclick={() => choose(1)} {disabled}><span>{SHIPS[near(1)].name}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
   <div class="hangar-card" aria-live="polite">
-    <h2>{spec.name}</h2>
-    <p class="hangar-role">{spec.role}</p>
-    <p class="hangar-ability">{#if compact}<b>{spec.ability}.</b>{:else}<button type="button" onclick={onability} {disabled}>{spec.ability}</button>{/if} {spec.hint}</p>
-    {#if !compact}
-      <dl class="hangar-traits">{#each Object.entries(spec.traits) as [name, value]}<div><dt>{name}</dt><dd aria-label={`${value} of 5`}>{#each Array(5) as _, i}<i class:on={i < value}></i>{/each}</dd></div>{/each}</dl>
-      <div class="hangar-colors" role="group" aria-label="Trail colour">{#each Object.entries(SHIP_COLORS) as [id, hex]}<button type="button" aria-label={id} aria-pressed={id === color} style:--swatch={hex} onclick={() => setColor(id)} {disabled}></button>{/each}</div>
-    {/if}
+    {#key ship}<h2>{spec.name}</h2>{/key}
+    <p class="hangar-ability">{#if compact}<b>{spec.ability}.</b>{:else}<button type="button" onclick={onability} {disabled} title="Show me">{spec.ability}</button>{/if} {spec.hint}</p>
   </div>
   {#if worlds}<div class="hangar-worlds" role="group" aria-label="World">
     {#each Object.entries(WORLDS) as [id, place]}
-      <button type="button" aria-pressed={id === world} onclick={() => setWorld(id)} disabled={disabled || (worldLocked && id !== world)}><img src={`/worlds/${id}.webp`} alt="" draggable="false" /><span>{compact ? place.short : place.name}</span></button>
+      <button type="button" aria-pressed={id === world} onclick={() => setWorld(id)} disabled={disabled || (worldLocked && id !== world)}>{place.name}</button>
     {/each}
   </div>{/if}
 </section>
