@@ -284,7 +284,7 @@ export function stopInView(z, time, world) {
 
 const mailAboard = delivery => delivery.rack.reduce((sum, rack) => sum + rack.letters, 0);
 
-function spawnDestination(delivery, players, time) {
+export function spawnDestination(delivery, players, time) {
   const pilot = leadPilot(players);
   // Normal play always cruises. At the combined route/cruise closing speed,
   // this places the shop about twelve seconds away while still letting boost

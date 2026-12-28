@@ -82,29 +82,43 @@ export function createScene(container, { clock, quality = detectQuality(), world
     finally { for (const o of culled) o.frustumCulled = true; for (const o of hidden) o.visible = false; stage.removeFromParent(); for (const o of [...stage.children]) stage.remove(o); }
   }
 
-  const look = new THREE.Vector3(), desired = new THREE.Vector3(), cameraUp = new THREE.Vector3(), sway = new THREE.Vector3(), chased = new THREE.Vector3();
+  const look = new THREE.Vector3(), desired = new THREE.Vector3(), cameraUp = new THREE.Vector3(), sway = new THREE.Vector3(), chased = new THREE.Vector3(), trail = new THREE.Vector3();
   const pose = { rise: .27, angle: 0, radius: 8, x: 0, y: 0 }; let swoop = 0, clockTime = 0;
   function orbit(frame, point, angle, radius, height) {
     const ahead = Math.cos(angle) * radius, aside = Math.sin(angle) * radius;
     for (const k of ['x', 'y', 'z']) desired[k] = point[k] - frame.forward[k] * ahead + frame.right[k] * aside + frame.up[k] * height;
   }
   // The lens trails the ship, so a landmark the pilot has just rounded would
-  // swallow it. Slide it out through the side (or under the span) it is on.
-  const lensAt = new THREE.Vector3(), LENS = 1.5;
-  function clearLens(time, player, back) {
+  // swallow it. Follow the way the pilot went (left, right, over or under),
+  // chosen once per landmark while the ship is beside it, and ease throughout.
+  const lensAt = new THREE.Vector3(), LENS = 1.5, EASE = 13, ways = new Map(), aside = { x: 0, y: 0, vx: 0, vy: 0 };
+  const ramp = value => { const t = Math.min(1, Math.max(0, value)); return t * t * (3 - 2 * t); };
+  function clearLens(time, player, back, dt) {
     const z = player.z + back, frame = courseFrame(time * FLIGHT_SPEED - z), origin = worldPosition(0, 0, z, time);
     lensAt.copy(camera.position).sub(sway.set(origin.x, origin.y, origin.z));
-    const dot = axis => lensAt.x * axis.x + lensAt.y * axis.y + lensAt.z * axis.z, push = (axis, by) => camera.position.addScaledVector(sway.set(axis.x, axis.y, axis.z), by);
-    const x = dot(frame.right), y = dot(frame.up);
-    for (const o of cityObstacles(time, [{ z: player.z }], currentId)) {
-      // Start easing over a few metres before the landmark draws level.
-      const near = 1 - Math.min(1, Math.max(0, Math.abs(o.z - z) - o.depth / 2 - LENS) / 7); if (near <= 0) continue;
-      const ease = near * near * (3 - 2 * near), gate = o.kind === 'gate', reach = o.width / 2 + LENS, off = x - o.x;
+    const dot = axis => lensAt.x * axis.x + lensAt.y * axis.y + lensAt.z * axis.z;
+    const x = dot(frame.right), y = dot(frame.up), py = player.y ?? 0; let moveX = 0, moveY = 0;
+    // Ask from behind the lens: the course drops a landmark soon after the ship.
+    const list = cityObstacles(time, [{ z: z + 30 }], currentId);
+    for (const id of ways.keys()) if (!list.some(o => o.id === id)) ways.delete(id);
+    for (const o of list) {
+      const near = ramp(1 - (Math.abs(o.z - z) - o.depth / 2 - LENS) / EASE);
+      if (!near) { ways.delete(o.id); continue; }
+      const gate = o.kind === 'gate', reach = o.width / 2 + LENS, off = x - o.x;
       const low = gate ? o.y - o.height / 2 - LENS * .7 : -Infinity, high = (gate ? o.y + o.height / 2 : o.height - 4) + LENS;
-      if (y <= low || y >= high || Math.abs(off) >= reach) continue;
-      if (gate) push(frame.up, ((player.y ?? 0) < o.y ? low - y : high - y) * ease);
-      else push(frame.right, (Math.sign(off || player.x - o.x || 1) * reach - off) * ease);
+      // The choice may still change until the ship is level with the landmark.
+      if (!ways.has(o.id) || o.z < player.z - o.depth / 2) ways.set(o.id, gate ? (py < o.y ? 'under' : 'over') : py > o.height - 4 ? 'over' : player.x < o.x ? 'left' : 'right');
+      const way = ways.get(o.id);
+      if (way === 'over' || way === 'under') moveY += (way === 'over' ? Math.max(0, high - y) : Math.min(0, low - y)) * near * ramp((reach + 3 - Math.abs(off)) / 3);
+      else moveX += (way === 'right' ? Math.max(0, reach - off) : Math.min(0, -reach - off)) * near * ramp((high + 3 - y) / 3);
     }
+    // A critically damped spring: no step in position or in speed.
+    const w = 22, decay = Math.exp(-w * dt);
+    for (const [k, v, goal] of [['x', 'vx', moveX], ['y', 'vy', moveY]]) {
+      const gap = aside[k] - goal, lead = (aside[v] + w * gap) * dt;
+      aside[v] = (aside[v] - w * lead) * decay; aside[k] = goal + (gap + lead) * decay;
+    }
+    camera.position.addScaledVector(sway.set(frame.right.x, frame.right.y, frame.right.z), aside.x).addScaledVector(sway.set(frame.up.x, frame.up.y, frame.up.z), aside.y);
   }
   setWorld(world);
   return {
@@ -136,10 +150,11 @@ export function createScene(container, { clock, quality = detectQuality(), world
         desired.addScaledVector(sway.set(frame.right.x, frame.right.y, frame.right.z), -player.x * (portrait ? .035 : .1));
         // Keep pace along the route, so speed alone never shrinks the ship; only
         // turns and sideways moves are allowed to trail.
-        if (initialized) camera.position.addScaledVector(sway.set(frame.forward.x, frame.forward.y, frame.forward.z), (point.x - chased.x) * frame.forward.x + (point.y - chased.y) * frame.forward.y + (point.z - chased.z) * frame.forward.z);
+        if (initialized) camera.position.copy(trail).addScaledVector(sway.set(frame.forward.x, frame.forward.y, frame.forward.z), (point.x - chased.x) * frame.forward.x + (point.y - chased.y) * frame.forward.y + (point.z - chased.z) * frame.forward.z);
         chased.set(point.x, point.y, point.z);
         camera.position.lerp(desired, initialized ? 1 - Math.exp(-dt * 10) : 1);
-        clearLens(time, player, back);
+        trail.copy(camera.position); if (!initialized) { aside.x = aside.y = aside.vx = aside.vy = 0; ways.clear(); }
+        clearLens(time, player, back, dt);
         const ahead = worldPosition(player.x * (portrait ? .985 : .95), (player.y ?? 0) + .2, player.z - 20, time); look.set(ahead.x, ahead.y, ahead.z);
         camera.up.lerp(cameraUp.set(frame.up.x, frame.up.y, frame.up.z), initialized ? 1 - Math.exp(-dt * 5) : 1).normalize();
         const fov = (portrait ? 76 : 63) + surge * 8;

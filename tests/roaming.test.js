@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cityObstacles } from '../src/lib/game/course.js';
+import { cityObstacles, FLIGHT_SPEED } from '../src/lib/game/course.js';
 import { Simulation } from '../src/lib/game/simulation.js';
-import { advanceDelivery, createDeliveryState, hitDeliveryTargets, finishDelivery } from '../src/lib/game/delivery.js';
+import { advanceDelivery, createDeliveryState, hitDeliveryTargets, finishDelivery, spawnDestination, stopInView } from '../src/lib/game/delivery.js';
 
 test('endless solo shuffles all four phrases, rotates destinations and bounds long-run entities', () => {
   const sim = new Simulation({ solo: true, settings: { mode: 'delivery' }, random: () => .5 });
@@ -133,4 +133,13 @@ test('co-op clears targets it has flown past', () => {
   const sim = new Simulation({ solo: false, settings: { mode: 'delivery' }, random: () => .5 });
   for (let i = 0; i < 60 * 40; i++) { for (const id of [0, 1]) sim.setInput(id, { x: 0, z: 0, cruise: true }); sim.state.players.forEach(p => { p.hp = 5; p.cooldown = 9; }); sim.tick();
     const lead = Math.min(...sim.state.players.map(p => p.z)); assert.ok(sim.state.delivery.targets.every(t => t.completedAt !== null || t.z < lead + 46)); }
+});
+
+test('a post stop always finds a spot in clear view, from anywhere on the route', () => {
+  for (const world of ['postlands', 'lantern']) for (let start = 0; start < 576; start += 2) {
+    const time = 40, delivery = { world, milestones: {} }, z = time * FLIGHT_SPEED - 1600 - start;
+    spawnDestination(delivery, [{ z, alive: true, hp: 3 }], time);
+    assert.ok(stopInView(delivery.destination.z, time, world), `${world} from ${start} m`);
+    assert.ok(z - delivery.destination.z > 270, 'far enough ahead to see it coming');
+  }
 });
