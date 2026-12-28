@@ -18,10 +18,10 @@ function streetcars(scene,material) {
         const s=Math.floor(distance/360);
         const start=s*360;
         const left=i%2===0;
-        let stop=start+(left?135:231);
+        let stop=start+(left?135:229);
         if(stop-distance>300)stop-=360;
         if(stop-distance< -60)stop+=360;
-        const p=stop+(left?23:19)*Math.sin((time||0)*.245+(left?2.22:0));
+        const p=stop+(left?22:10)*Math.sin((time||0)*.245+(left?2.22:0));
         const car=cars[i];
         car.visible=p-distance> -24 && p-distance<248;
         if(car.visible)pose(car,p,left?-21.49:21.49,7.02);
@@ -65,7 +65,7 @@ export function createLantern({scene, quality}) {
   const landmarks=[];
   const city=districts(scene,material,(b,i)=>{
     block(b,i,detail);
-    if(i===2||i===12)tram(b,i<8?-21.37:21.37,7.05,3);
+    if(i===2||i===12||i===7)tram(b,i<8?-21.37:21.37,7.05,i===7?-4:3);
   });
   const trains=streetcars(scene,material);
   const backdrop=heavens(material);

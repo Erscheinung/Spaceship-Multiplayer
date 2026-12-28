@@ -1,3 +1,5 @@
+import { terminal, crane, terrace, square, stairs, produce } from './quays.js';
+import { crossing } from './gates.js';
 import { seeded } from '../kit.js';
 import { white } from './blocks.js';
 
@@ -42,9 +44,9 @@ function stall(b,s,z,w,i,detail) {
   const h=.31+.29*(i%4), peak=h+1.34,inner=s*13.94,outer=s*18.38;
   for(const p of [a+.18,c-.18]) {
     b.slab(s*14.28,-3.66,p,.15,h+3.76,.16,14);
-    b.slab(s*17.87,-3.66,p,.19,h+3.76,.19,14);
+    if(detail)b.slab(s*17.87,-3.66,p,.19,h+3.76,.19,14);
     b.beam([s*14.18,h,p],[x,peak,p],.1,14);
-    b.beam([s*14.27,h-1.1,p],[s*15.53,h+.64,p],.075,14);
+    if(detail)b.beam([s*14.27,h-1.1,p],[s*15.53,h+.64,p],.075,14);
   }
   for(const k of [inner,outer]) {
     b.face([k,h,a],[k,h,c],[x,peak,c],[x,peak,a],t,color);
@@ -52,6 +54,10 @@ function stall(b,s,z,w,i,detail) {
   }
   b.face([inner,h,c],[outer,h,c],[x,peak,c],[x,peak,c],t,color);
   b.slab(x,peak,z,.13,.11,w+.24,14);
+  if(i%4===0) {
+    b.panel(s*14.42,h-1.55,c-.84,1.34,1.48,16,i%8?pink:aqua,Math.PI/2);
+    b.panel(s*14.41,h-1.34,c-1.97,.83,1.35,16,cream,Math.PI/2);
+  }
   b.slab(x,-3.66,z,2.26,1.07,w-.44,14,white,14,14,false);
   if(i%4===1) {
     b.panel(s*15.04,-3.66,z,w-.42,h+3.55,3,white,Math.PI/2);
@@ -59,7 +65,7 @@ function stall(b,s,z,w,i,detail) {
   } else if(i%4===2) {
     b.slab(s*15.42,-2.61,z,1,.44,w-.6,14);
     b.panel(s*14.78,-2.19,z,w-.42,1.48,22,white,Math.PI/2);
-    for(const k of [-1,0,1])lamp(b,s*14.6,h-1.32,z+k*w*.28,1.33,k?18:19);
+    for(const k of (detail?[-1,0,1]:[0]))lamp(b,s*14.6,h-1.32,z+k*w*.28,1.33,k?18:19);
   } else b.panel(s*14.87,-3.66,z,w-.38,1.94,24,[white,[.95,.66,.45],[.69,.9,.71]][i%3],Math.PI/2);
   if(i%4===1)b.panel(x,-3.66,c-.14,2.66,h+3.52,3);
   else if(i%4===2)b.panel(x,-2.62,c-.09,2.7,1.64,22);
@@ -69,7 +75,10 @@ function stall(b,s,z,w,i,detail) {
     for(const h of [-3.53,-2.76])b.ring(s*14.65,h,c+.33,.51,.1,.51,8,27,ink);
     b.ring(s*14.65,-2.51,c+.33,.5,.04,0,8,14);
   }
-  if(i%6===1)b.panel(x,h-.2,c+.04,1.63,1.5,26);
+  if(i%6===1){
+    b.beam([s*14.29,h-.28,c-.18],[s*14.29,h-.28,c+.95],.062,14);
+    b.panel(s*14.97,h-1.84,c+.64,2.06,1.64,26);
+  }
   else lamp(b,s*14.43,h-1.47,c-.17,1.45,i%2?18:19);
 }
 
@@ -117,7 +126,11 @@ function station(b,s,z) {
 }
 export function tram(b,x,y,z) {
   b.slab(x,y,z,2.78,.49,10.66,27,ink);
-  b.slab(x,y+.49,z,3.21,3.36,11.25,7,white,12,8);
+  b.slab(x,y+.49,z,3.21,3.36,11.25,7,[1.35,.97,.83],12,8);
+  b.slab(x,y+.54,z,3.29,.87,11.33,27,[.61,.038,.028]);
+  b.slab(x,y+1.35,z,3.32,.093,11.39,27,gold);
+  b.slab(x,y+3.67,z,3.28,.16,11.37,27,rose);
+  b.panel(x,y+.49,z+5.71,3.17,3.36,8);
   b.hip(x,y+3.85,z,3.42,.48,11.62,2.62,10.7,17);
   b.slab(x,y+4.3,z,2.64,.12,10.7,17);
   for(const u of [-4,4])b.slab(x,y+.25,z+u,3.23,.26,.29,27,gold);
@@ -183,41 +196,6 @@ function dome(b,x,y,z,r,t,detail) {
   b.ring(x,h+2.88,z,1.23,3,0,6,17);
   b.ring(x,h+5.5,z,.14,2.4,0,4,27,gold);
 }
-// The elevated customs hall bridges the entire air lane. Shoulder stones
-// stay beyond the kerbs and the central vault clears even full climb.
-function gateway(b,z,i) {
-  const n=28;
-  for(const s of [-1,1]) {
-    b.slab(s*15.87,-3.68,z,3.69,37.89,4.56,10);
-    for(const h of [-3.64,4.1,10.65,22.4,30.04])
-      b.slab(s*15.87,h,z,4.03,.64,4.38,11);
-    for(let y=12;y<30;y+=6) b.panel(s*15.87,y,z+2.33,3.43,5.14,0);
-    b.slab(s*15.87,32.1,z,4.72,8.73,4.78,4);
-    b.slab(s*15.87,32,z,5.05,.49,5.19,11);
-    b.slab(s*15.87,40.36,z,5.28,.61,5.4,11);
-    b.hip(s*15.87,40.91,z,5.47,3.09,5.52,.46,.46,12);
-    b.ring(s*15.87,44,z,.23,2.4,0,5,27,gold);
-    b.panel(s*15.87,5.45,z+2.36,2.48,4.96,15);
-    lamp(b,s*14.82,5.55,z+3.2,3.94,18);
-    b.beam([s*14.82,9.54,z+3.25],[s*14.82,9.54,z+1.8],.13,14);
-  }
-  const arch=(j,d,r=0)=>[(j/n-.5)*28.14,30.88+7.42*Math.sqrt(Math.max(0,1-(2*j/n-1)**2))+r,z+d];
-  for(let j=0;j<n;j++) {
-    b.face(arch(j,1.97),arch(j+1,1.97),arch(j+1,1.97,1.18),arch(j,1.97,1.18),11,j%2?white:ash);
-    b.face(arch(j,1.97),arch(j,-1.97),arch(j+1,-1.97),arch(j+1,1.97),14);
-    const a=arch(j,1.97,1.18),c=arch(j+1,1.97,1.18);
-    b.face(a,c,[c[0],39.95,c[2]],[a[0],39.95,a[2]],10);
-  }
-  b.slab(0,39.93,z,28.2,.47,4.49,10);
-  for(let x=-12;x<=12;x+=4)b.panel(x,40.4,z+2.23,4,1.41,31);
-  for(let j=-9;j<9;j++) {
-    const point=u=>[u*1.54,32.07+.048*u*u,z+2.43];
-    const p=point(j+.5);p[1]-=1.64;
-    b.beam(point(j),point(j+1),.038,14);
-    if(j%4===1)lamp(b,p[0],p[1]-.24,p[2],1.88,18);
-    b.face(point(j+.03),point(j+.97),p,p,16,[rose,white,pink,gold][(j+9+i)%4]);
-  }
-}
 function flags(b,z,h,i) {
   const yarn=u=>[u,h+.009*u*u,z+.16*u];
   for(const side of [-1,1]) {
@@ -266,18 +244,45 @@ export function block(b,i,detail) {
   const side=i>=8&&i<13?1:-1;
   for(const s of [-1,1]) {
     const rail=s===side;
-    if(i===5||i===14)exchangeLamp(b,s,-4.68,rail);
+    const grand=!rail && (i===10||i===2||i===13);
+    const garden=!rail && (i===4||i===8||i===12);
+    const steps=!rail && (i===0||i===9);
+    if(grand){
+      b.vertical=true;terminal(b,s,detail,i);b.vertical=false;
+    }
+    if(garden){
+      square(b,s,detail,i);
+      for(const z of [-8,8])tree(b,s*17.62,-3.66,z,10,detail);
+    }
+    if(steps)stairs(b,s,detail);
+    if(i===14)exchangeLamp(b,s,-4.68,rail);
     for(let k=0;k<2;k++) {
       const z=k*12-6, j=i*2+k+(s===1?5:0);
       if(rail) {
         arcade(b,s,z,detail);
         if([1,2,5,6,9,12,14].includes(i))station(b,s,z);
       }
+      if(grand || steps)continue;
+      if(garden){
+        home(b,s,z,9.55,26.6,3+(k+i)%2,j,detail);
+        continue;
+      }
       const plaza=j%7===2;
       const front=(rail?25.95:18.95)+(plaza?3.32:rng.range(.1,1.7));
       const floors=(rail?3:2)+[0,2,0,1,2,0,3][j%7];
       home(b,s,z,plaza?8.23:rng.range(9.3,10.95),front,floors,j,detail);
-      if(i%5===3) { stall(b,s,z+Math.sign(z)*1.1,5.14,j,detail); }
+      const furniture=b.count;
+      if(i===1) { stall(b,s,z+Math.sign(z)*1.1,5.14,j,detail); }
+      else if(i>=5&&i<=7){
+        if(i===6&&k===1)tree(b,s*16.91,-3.66,z,7.17,detail);
+        else if(i===5 && k===0){
+          stall(b,s,-7.16,5.18,j-1,detail);
+          produce(b,s,-3.14,detail);
+        } else stall(b,s,z,6.28,j,detail);
+
+        if(i===6&&k===0)produce(b,s,-1.36,detail);
+      }
+      else if(i===11)stall(b,s,z*.51,4.76,j,detail);
       else if(plaza || j%6===0)tree(b,s*16.74,-3.66,z,plaza?11:8,detail);
       else {
         stall(b,s,z+2.42,rng.range(4.63,5.57),j,detail);
@@ -287,6 +292,26 @@ export function block(b,i,detail) {
           for(const p of [-1.1,1.1])b.slab(s*15,-3.66,z-3.4+p,.83,.66,.23,17);
         }
       }
+      // The six obstacles repeat every 288 m against a 360 m street.
+      // Reserve kerb pockets for bridge feet (z=-6) and span posts (z=0)
+      // at the possible alignments, keeping the back edge of each stall fixed.
+      if((i%3===0&&k===0)||(i%3===2&&!(i===5||i===11))) {
+        const gap=i%3===0?1.85:1.62;
+        for(let j=furniture*3;j<b.count*3;j+=3) {
+          const offset=Math.max(0,18.43-Math.abs(b.p[j]));
+          b.p[j]+=s*gap*offset/4.68;
+        }
+      }
+    }
+    if(rail && (i===9||i===4)){
+      b.slab(s*22,7.03,-4.6,4.32,7.06,4.28,6);
+      crane(b,s,detail,i===9);
+    }
+    b.vertical=true;
+    if(grand||steps||i%3===0||i===7||i===11||i===14) {
+      terrace(b,s,i,detail);
+      b.vertical=false;
+      continue;
     }
     const x=s*(rail?46:40);
     dome(b,x,14+rng()*16,i%2?-4:4,i%3===1?3.48:i%3===2?5.15:7.35,roof[(i+(s+1))%5],detail);
@@ -297,7 +322,8 @@ export function block(b,i,detail) {
       b.hip(X,h+1.1,Z,9,3.5,9,2.3,2.3,12);
       b.ring(X,h+4.6,Z,1.16,6,.09,6,17);
     }
+    b.vertical=false;
   }
-  if(i%5===3)gateway(b,0,i);
-  else if(i%3===0)flags(b,1,34.4,i);
+  crossing(b,i,detail);
+  if(i===3||i===9||i===13)flags(b,1,34.4,i);
 }

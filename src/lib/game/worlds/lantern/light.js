@@ -2,10 +2,10 @@ import { paintedMaterial, loadTexture } from '../kit.js';
 import { surfaceLight } from '../../surfaces.js';
 
 export const sky={
-  dayZenith:0x579fed,dayHorizon:0xe5e1e1,nightZenith:0x031339,nightHorizon:0x264573,
-  sunset:0xffc890,sunsetZenith:0x9884c0,dayHemi:0xfff7fb,dayGround:0xf3e1e9,
+  dayZenith:0x227cdc,dayHorizon:0xcebfd7,nightZenith:0x031339,nightHorizon:0x264573,
+  sunset:0xffc890,sunsetZenith:0x9884c0,dayHemi:0xc0dcff,dayGround:0xf1c6bd,
   nightHemi:0x90beff,nightGround:0x9c8aba,moonSun:0x9dbefc,
-  sunDay:2.08,sunNight:.7,hemiDay:2.06,hemiNight:.97,fogNear:28,fogFar:248,fogFarNight:232
+  noonSun:0xffe2ba,sunDay:3.18,sunNight:.7,hemiDay:1.89,hemiNight:.97,fogNear:58,fogFar:284,fogFarNight:232
 };
 
 export function enamel(pilot) {
@@ -51,6 +51,12 @@ export function enamel(pilot) {
       }
       if(tile==24.||tile==25.||tile==26.||tile==15.||tile==16.||tile==30.)
          outgoingLight+=dusk*diffuseColor.rgb*vec3(.76,.41,.17);
+      if(tile==16. && vColor.r>3.) {
+        vec2 q=st-.5;
+        float heart=max(0.,1.-dot(q,q)*3.06);
+        vec3 glass=mix(vec3(.95,.59,.28),vec3(1.,.033,.009),dusk);
+        outgoingLight=paint.r*(glass*(.45+1.56*heart)+vec3(1.,.55,.15)*heart*heart*heart*.9);
+      }
       if(tile==35.||tile==9.) {
         float u=(st.x-.5)*2.;
         outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.33,.46,.21))),.35)*.86;

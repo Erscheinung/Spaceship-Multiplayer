@@ -10,7 +10,8 @@ const path = Array.from({length:period+1},(_,i)=>courseFrame(i));
 
 // Indexed quads use the kit's tile convention. Keep the unbent local positions
 // and interpolate the cached course frame at each vertex on a slot change.
-const capacity=12288;
+const capacity=20480;
+const levelData=new Float32Array(capacity);
 const positionData=new Float32Array(capacity*3),normalData=new Float32Array(capacity*3);
 const colorData=new Float32Array(capacity*3),uvData=new Float32Array(capacity*2);
 const indexData=new Uint16Array(capacity*1.5);
@@ -32,6 +33,7 @@ export class Block extends KitBuilder {
     for (let j=0;j<4;j++) {
       const p=j===0?a:j===1?b:j===2?c:d;
       const i=(base+j)*3;
+      levelData[base+j]=this.vertical?Math.max(0,p[1]+3.66):0;
       this.p[i]=p[0];this.p[i+1]=p[1];this.p[i+2]=p[2];
       this.n[i]=x*f;this.n[i+1]=y*f;this.n[i+2]=z*f;
       this.c[i]=tint[0];this.c[i+1]=tint[1];this.c[i+2]=tint[2];
@@ -84,15 +86,16 @@ export class Block extends KitBuilder {
 // This course is translationally periodic. Cache full frames once, including
 // bank, instead of sampling and constructing vectors while the pilot flies.
 function bend(slot,distance,pos,norm,start,end) {
-  const {p,n}=slot;
+  const {p,n,level}=slot;
   for(let i=start;i<end;i+=3) {
     const s=distance-p[i+2], cycle=Math.floor(s/period), u=s-period*cycle;
-    const j=Math.floor(u), a=path[j], b=path[j+1], t=u-j, k=1-t, x=p[i], y=p[i+1];
+    const j=Math.floor(u), a=path[j], b=path[j+1], t=u-j, k=1-t, x=p[i];
+    const lift=level[i/3],y=p[i+1]-lift;
     const l=a.right,r=b.right,f=a.up,g=b.up;
     const rx=l.x*k+r.x*t,ry=l.y*k+r.y*t,rz=l.z*k+r.z*t;
     const ux=f.x*k+g.x*t,uy=f.y*k+g.y*t,uz=f.z*k+g.z*t;
     pos[i]=a.x*k+b.x*t+x*rx+y*ux;
-    pos[i+1]=a.y*k+b.y*t+x*ry+y*uy;
+    pos[i+1]=a.y*k+b.y*t+x*ry+y*uy+lift;
     pos[i+2]=a.z*k+b.z*t+cycle*slip+x*rz+y*uz;
     norm[i]=n[i]*rx+n[i+1]*ux-n[i+2]*a.forward.x;
     norm[i+1]=n[i]*ry+n[i+1]*uy-n[i+2]*a.forward.y;
@@ -125,7 +128,7 @@ export function districts(scene,material,build) {
     geo.attributes.position.setUsage(THREE.DynamicDrawUsage);
     geo.attributes.normal.setUsage(THREE.DynamicDrawUsage);
     scene.add(mesh);
-    return {mesh,p:geo.attributes.position.array.slice(),n:geo.attributes.normal.array.slice(),section:NaN};
+    return {mesh,level:levelData.slice(0,b.count),p:geo.attributes.position.array.slice(),n:geo.attributes.normal.array.slice(),section:NaN};
   });
   // Most of a slot is out of view by the time it is recycled. Prepare the
   // next bend in a single scratch pair while the old geometry is still live.

@@ -114,47 +114,92 @@ function teahouse(k, b, detail) {
 }
 
 function marketstack(k, b, detail) {
-  // Leave a quarter metre reveal around the dressed frontage.  This gives the
-  // canopies and painted panels a real lip instead of letting them disappear
-  // into an opaque collision-sized cube.
-  k.box(0, DECK_Y + b.height / 2, 0, b.width - .5, b.height, b.depth - .5, tile(3), WARM);
-  const d = b.depth, top = DECK_Y + b.height;
-  const tiers = [
-    [DECK_Y + 2.15, 6.8, 4.0, 15, ROSE],
-    [DECK_Y + 6.0, 6.4, 3.2, 16, CREAM],
-    [DECK_Y + 9.1, 5.55, 2.6, 15, ROSE],
-    [DECK_Y + 12.0, 4.35, 2.1, 11, WARM]
-  ];
-  tiers.forEach(([y, w, h, awning, col], i) => {
-    k.box(0, y, 0, w, h, d - .5, tile(i === 3 ? 0 : 3), i === 1 ? CREAM : WARM);
-    roof(k, w + .35, d, y + h / 2 + .22, i === 3 ? 12 : 13, i === 1 ? SLATE : ROSE);
-    frontQuad(k, w - .45, y - h / 2 + .44, y + h / 2 - .32, -d / 2 - .045, i % 2 ? 2 : 3, col);
-    frontQuad(k, w - .45, y - h / 2 + .44, y + h / 2 - .32, d / 2 + .045, i % 2 ? 2 : 3, col);
-    sideQuad(k, d - .72, y - h / 2 + .44, y + h / 2 - .32, -w / 2 - .045, i % 2 ? 2 : 3, col);
-    sideQuad(k, d - .72, y - h / 2 + .44, y + h / 2 - .32, w / 2 + .045, i % 2 ? 2 : 3, col);
-    frontQuad(k, w - .16, y - h / 2 + .04, y - h / 2 + .3, -d / 2 - .065, awning, col);
-    frontQuad(k, w - .16, y - h / 2 + .04, y - h / 2 + .3, d / 2 + .065, awning, col);
-    sideQuad(k, d - .18, y - h / 2 + .04, y - h / 2 + .3, -w / 2 - .065, awning, col);
-    sideQuad(k, d - .18, y - h / 2 + .04, y - h / 2 + .3, w / 2 + .065, awning, col);
-    // A large striped canopy on each face makes the market stack readable at
-    // a distance and projects no more than 0.25 m beyond its collision box.
-    k.box(0, y - h / 2 + .2, -d / 2, w + .5, .7, .5, tile(15), col);
-    k.box(0, y - h / 2 + .2, d / 2, w + .5, .7, .5, tile(15), col);
-    k.box(-w / 2, y - h / 2 + .2, 0, .5, .7, w + .5, tile(15), col);
-    k.box(w / 2, y - h / 2 + .2, 0, .5, .7, w + .5, tile(15), col);
-    // Teal fascia bands separate the stacked businesses in silhouette.
-    k.box(0, y + h / 2 - .35, 0, w + .16, .7, d - .18, tile(17), MINT);
-  });
-  if (detail > .55) {
-    frontQuad(k, 1.55, DECK_Y + 1.28, DECK_Y + 2.38, -d / 2 - .08, 24, CREAM, -2.18);
-    frontQuad(k, 1.55, DECK_Y + 1.28, DECK_Y + 2.38, d / 2 + .08, 24, CREAM, -2.18);
-    frontQuad(k, 1.55, DECK_Y + 1.28, DECK_Y + 2.38, -d / 2 - .08, 24, CREAM, 2.18);
-    frontQuad(k, 1.55, DECK_Y + 1.28, DECK_Y + 2.38, d / 2 + .08, 24, CREAM, 2.18);
-    frontQuad(k, .74, top - 3.0, top - 1.65, -d / 2 - .075, 18, NIGHT, -1.5);
-    frontQuad(k, .74, top - 3.0, top - 1.65, d / 2 + .075, 18, NIGHT, -1.5);
-    frontQuad(k, .74, top - 3.0, top - 1.65, -d / 2 - .075, 18, NIGHT, 1.5);
-    frontQuad(k, .74, top - 3.0, top - 1.65, d / 2 + .075, 18, NIGHT, 1.5);
+  // A single guild hall with a broad trading base, timber middle and glazed
+  // lantern crown. Every solid section fills the collision volume while the
+  // dressed faces stay within the permitted quarter-metre reveal.
+  const d = b.depth, front = -d / 2 - .045, rear = d / 2 + .045;
+  k.box(0, -2.28, 0, 6.62, 3.44, 7.62, tile(3), WARM);
+  k.box(0, 2.72, 0, 6.38, 6.56, 7.38, tile(14), WOOD);
+  k.box(0, 8.48, 0, 5.86, 4.96, 6.86, tile(11), CREAM);
+  k.box(0, 12.1, 0, 5.36, 2.4, 6.36, tile(2), ROSE);
+
+  // One generous striped market canopy anchors the base and leaves the upper
+  // facade visually quiet. The painted counter sits below it.
+  k.box(0, -.32, front + .10, 6.74, .48, .48, tile(15), ROSE);
+  k.box(0, -.32, rear - .10, 6.74, .48, .48, tile(16), CREAM);
+  frontQuad(k, 5.45, -3.6, -.84, front - .045, 24, CREAM);
+  frontQuad(k, 5.45, -3.6, -.84, rear + .045, 24, CREAM);
+  if (detail > .52) {
+    frontQuad(k, 1.15, -3.26, -1.2, front - .06, 25, GOLD, -2.2);
+    frontQuad(k, 1.15, -3.26, -1.2, front - .06, 26, ROSE, 2.2);
   }
+
+  // A single projecting balcony and carved timber braces distinguish the
+  // middle storey from the shop base.
+  k.box(0, 6.02, front + .05, 5.98, .28, .58, tile(14), WOOD);
+  frontQuad(k, 5.34, 6.16, 7.02, front - .07, 6, WOOD);
+  for (const x of [-2.45, 0, 2.45]) {
+    k.box(x, 5.72, front + .12, .17, 1.05, .18, tile(14), DARK);
+    const dir = x < 0 ? 1 : -1;
+    k.quad([x, 4.35, front - .08], [x + dir * 1.7, 5.35, front - .08],
+      [x + dir * 1.7, 5.47, front - .08], [x, 4.47, front - .08], tile(14), GOLD);
+  }
+  // Pale plaster infill sits in front of the dark timber core. The posts and
+  // lintels remain readable at distance, with small painted wares below.
+  frontQuad(k, 4.92, .78, 5.34, front - .14, 11, [1, .9, .75]);
+  frontQuad(k, 4.92, .78, 5.34, rear + .14, 11, [1, .9, .75]);
+  for (const x of [-2.45, 2.45]) {
+    k.box(x, 3.08, front - .14, .2, 4.7, .14, tile(14), WOOD);
+    k.box(x, 3.08, rear + .14, .2, 4.7, .14, tile(14), WOOD);
+  }
+  k.box(0, 5.44, front - .14, 5.35, .18, .14, tile(14), GOLD);
+  k.box(0, 5.44, rear + .14, 5.35, .18, .14, tile(14), GOLD);
+  frontQuad(k, 1.12, 1.2, 3.82, front - .14, 0, SLATE, -1.42);
+  frontQuad(k, 1.12, 1.2, 3.82, front - .14, 0, SLATE, 1.42);
+  frontQuad(k, .98, 1.18, 2.8, front - .14, 25, GOLD, -1.65);
+  frontQuad(k, .98, 1.18, 2.8, front - .14, 22, CREAM, 1.65);
+  frontQuad(k, 1.12, 1.2, 3.82, rear + .14, 0, SLATE, -1.42);
+  frontQuad(k, 1.12, 1.2, 3.82, rear + .14, 0, SLATE, 1.42);
+  // Centered guild medallion on a clean +Z plaster panel, clear of the
+  // flanking windows.
+  k.quad([-2, 1.0, 4.22], [2, 1.0, 4.22], [2, 4.7, 4.22], [-2, 4.7, 4.22], tile(11), [1, .91, .78]);
+  k.quad([-2, 1.0, 4.265], [2, 1.0, 4.265], [2, 4.7, 4.265], [-2, 4.7, 4.265], tile(25), GOLD);
+  frontQuad(k, .78, 5.82, 7.08, front - .14, 18, NIGHT, -2.55);
+  frontQuad(k, .78, 5.82, 7.08, front - .14, 18, NIGHT, 2.55);
+  frontQuad(k, .78, 5.82, 7.08, rear + .14, 18, NIGHT, -2.55);
+  frontQuad(k, .78, 5.82, 7.08, rear + .14, 18, NIGHT, 2.55);
+  frontQuad(k, 1.14, 1.14, 4.18, front - .06, 1, SLATE, -2.15);
+  frontQuad(k, 1.14, 1.14, 4.18, front - .06, 1, SLATE, 2.15);
+  frontQuad(k, 1.14, 1.14, 4.18, rear + .06, 1, SLATE, -2.15);
+  frontQuad(k, 1.14, 1.14, 4.18, rear + .06, 1, SLATE, 2.15);
+  sideQuad(k, 5.24, 1.14, 4.18, -3.22, 1, SLATE, 0);
+  sideQuad(k, 5.24, 1.14, 4.18, 3.22, 1, SLATE, 0);
+
+  // Glazed crown, warm pictogram lanterns and a clean copper roof belong to
+  // one silhouette instead of four repeated dollhouse floors.
+  frontQuad(k, 4.8, 7.12, 10.45, front - .07, 0, CREAM);
+  frontQuad(k, 4.8, 7.12, 10.45, rear + .07, 0, CREAM);
+  for (const x of [-1.78, 0, 1.78]) {
+    frontQuad(k, 1.2, 7.55, 10.12, front - .095, 5, NIGHT, x);
+    frontQuad(k, 1.2, 7.55, 10.12, rear + .095, 5, NIGHT, x);
+  }
+  for (const x of [-2.46, 2.46]) {
+    frontQuad(k, .72, 6.98, 8.42, front - .11, 18, NIGHT, x);
+    frontQuad(k, .72, 6.98, 8.42, rear + .11, 18, NIGHT, x);
+  }
+  k.box(0, 10.62, 0, 6.0, .32, 7.0, tile(17), TEAL);
+  k.box(0, 11.02, 0, 5.72, .3, 6.72, tile(12), ROSE);
+  k.box(0, 11.42, 0, 5.42, .3, 6.42, tile(12), ROSE);
+  k.box(0, 11.82, 0, 5.02, .3, 6.02, tile(17), GOLD);
+  k.box(0, 12.20, 0, 4.52, .28, 5.52, tile(12), ROSE);
+  // Four sloped copper faces form a real hipped crown. There is no rectangular
+  // roof volume between y=13 and the exact collision ceiling y=15.
+  const ey = 13.3, ex = 2.62, ez = 3.12, ridge = .26;
+  k.quad([-ex, ey, -ez], [ex, ey, -ez], [ridge, 15, 0], [-ridge, 15, 0], tile(12), ROSE);
+  k.quad([ex, ey, ez], [-ex, ey, ez], [-ridge, 15, 0], [ridge, 15, 0], tile(12), ROSE);
+  k.quad([-ex, ey, ez], [-ex, ey, -ez], [-ridge, 15, -.72], [-ridge, 15, .72], tile(12), ROSE);
+  k.quad([ex, ey, -ez], [ex, ey, ez], [ridge, 15, .72], [ridge, 15, -.72], tile(12), ROSE);
+  k.quad([-ridge, 14.97, -.72], [ridge, 14.97, -.72], [ridge, 15, .72], [-ridge, 15, .72], tile(17), GOLD);
 }
 
 function kiosk(k, b, detail) {
@@ -189,6 +234,7 @@ function trambridge(k, b, detail) {
   const w = b.width, d = b.depth, h = b.height;
   k.box(0, 0, 0, w, h, d, tile(10), SLATE);
   k.box(0, -.96, 0, w, .34, d + .05, tile(17), TEAL);
+  for (const x of [-14.6, 14.6]) k.box(x, -1.25, 0, 1.36, 5.5, d, tile(10), WARM);
   // Arched iron truss members are represented as slender, readable girders.
   for (const z of [-d / 2 - .05, d / 2 + .05]) for (const x of [-12.4, -8.3, -4.15, 0, 4.15, 8.3, 12.4]) {
     k.box(x, .02, z, .16, h + .2, .12, tile(29), DARK);
@@ -218,6 +264,7 @@ function lanternspan(k, b, detail) {
   k.box(0, 0, 0, w, h, d, tile(14), WOOD);
   k.box(0, .92, 0, w, .18, d + .05, tile(12), ROSE);
   k.box(0, -.88, 0, w, .13, d + .06, tile(17), TEAL);
+  for (const x of [-14.6, 14.6]) k.box(x, -1.4, 0, 1.36, 5.2, d + .1, tile(14), WOOD);
   // Hang the warm pictograms below the beam.  They are soft decoration and
   // stay well clear of the collision box's hard volume.
   if (detail > .5) {

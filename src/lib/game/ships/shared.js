@@ -222,9 +222,12 @@ function bodyMaterial(uniforms, deform) {
         if (dot(N,V) < 0.) N = -N;
         vec3 R = reflect(-V,N);
         float facing = clamp(dot(N,V),0.,1.);
-        float rim = pow(1.-facing,3.);
+        float grazing = 1.-facing;
+        float rim = grazing*grazing*grazing;
         float key = dot(N,vec3(-.58,.81,.08));
         float kind = vFinish.x, value = vFinish.y;
+        float featherHeat = kind > 7.5 ? value : 0.;
+        if (kind > 7.5) kind = 0.;
         float metal = step(.5,kind);
         float band = R.y + .28*R.x - .14*R.x*R.x;
         float line = 1.-smoothstep(.012,.094,abs(band-.41));
@@ -235,7 +238,10 @@ function bodyMaterial(uniforms, deform) {
         vec3 warm = mix(vec3(1.,.52,.24),vec3(1.,.35,.15),night);
         vec3 light = mix(vec3(.21,.18,.29),day,.08+.92*smoothstep(-.28,.95,key));
         light += .12*sky*max(N.y,0.);
-        light *= mix(vec3(1.),vec3(.34,.46,.78),night);
+        // Blue overhead fill and peach lantern bounce. Keep the value floor
+        // proportional to lacquer colour, preserving dark seams and recesses.
+        light *= mix(vec3(1.),vec3(.66,.76,.98),night);
+        light += night*vec3(.108,.097,.096);
         vec3 c = vPaint * light;
         float reflected = smoothstep(-.15,.31,band)*(1.-smoothstep(.32,.86,band));
         c *= .88+.14*reflected;
@@ -264,12 +270,23 @@ function bodyMaterial(uniforms, deform) {
           else c = vPaint*(.55+.25*sin(clockTime*3.7)+1.9*abilityGlow);
         }
         if (kind < 2.5) {
-          // A very narrow reflected ink line on curved silhouettes.
+          // A narrow ink keyline by day gives way to reflected light at night.
           float width = clamp(fwidth(facing)*.72,.025,.16);
-          c = mix(vec3(.032,.019,.046),c,smoothstep(.005,.05+width,facing));
+          float edge = 1.-smoothstep(.005,.05+width,facing);
+          c = mix(c,vec3(.032,.019,.046),edge*(1.-.84*night));
+          float moon = smoothstep(-.52,.63,N.y-.36*N.x);
+          vec3 edgeLight = mix(vec3(1.,.44,.18),vec3(.54,.82,1.),moon);
+          // Keep the copper and coral readable even on edge-on airfoils.
+          float enamel = smoothstep(.19,.58,vPaint.r-vPaint.b);
+          edgeLight = mix(edgeLight,vec3(1.,.40,.12),enamel*.77);
+          float dark = 1.-smoothstep(.045,.38,max(max(vPaint.r,vPaint.g),vPaint.b));
+          vec3 bounce = vec3(.023,.041,.126)*dark*(.45+.55*moon);
+          c += night*(bounce + edgeLight*(.18*rim+.22*rim*rim+.10*edge)) *
+              (kind < 1.5 ? 1. : .53);
         }
+        c += featherHeat*vec3(1.28,.43,.04);
         float shimmer = .5+.5*cos(vEye.y*11.+vEye.x*4.+clockTime*13.);
-        c += shield*(.1+.40*rim+.24*shimmer)*mix(accent,vec3(.62,.88,1.),.58);
+        c += shield*(.025+.27*rim+.11*shimmer)*mix(accent,vec3(.62,.88,1.),.58);
         gl_FragColor = vec4(c,1.);
         #include <colorspace_fragment>
       }`
@@ -327,6 +344,16 @@ export function createAirframe(color) {
   const group = new THREE.Group(), root = new THREE.Group();
   group.add(root);
   const uniforms = { accent: { value: new THREE.Color(color) } };
+  // Mix the pilot's enamel into the chosen panels once at construction.
+  // Keep the original value differences between pearl, lacquer and indigo.
+  const pilot = uniforms.accent.value;
+  const peak = Math.max(.01,pilot.r,pilot.g,pilot.b);
+  function livery(baseHex,amount) {
+    const base = new THREE.Color(baseHex);
+    const value = Math.max(base.r,base.g,base.b);
+    const dye = pilot.clone().multiplyScalar((.085+.915*value)/peak);
+    return base.lerp(dye,amount);
+  }
   for (const key of ['clockTime','turn','lift','surge','abilityGlow','progress','elapsed','direction','charge','night','shield']) {
     uniforms[key] = { value: key === 'charge' ? 1 : 0 };
   }
@@ -389,8 +416,8 @@ export function createAirframe(color) {
     }
     return { group, update, dispose };
   }
-  return { group, root, batch, jet, finish, hauler: b => {
-    addHaulerRear(b, batch, root, jet);
+  return { group, root, batch, jet, finish, livery, hauler: b => {
+    addHaulerRear(b, batch, root, jet, livery);
     mail = new THREE.Group();
     mail.visible = false;
     root.add(mail);
@@ -422,36 +449,42 @@ function addMailOrbit(batch,mail) {
 
 // Kestrel's rear assembly. Each blade is lofted around its own tapered spine.
 // The tag supplies the hinge index so the whole fan can move in one draw.
-function addHaulerRear(b, batch, root, jet) {
+function addHaulerRear(b, batch, root, jet, livery) {
   const vanes = batch(root, `
     float i = abs(tag)-1.;
     float s = sign(tag);
-    float fan = abilityGlow*smoothstep(.055*i,.055*i+.32,elapsed);
+    float fan = abilityGlow*smoothstep(.041*i,.041*i+.24,elapsed);
     float brake = clamp(-lift+.22*(1.-surge),0.,1.);
-    float swing = fan*(.28-.115*i)+.12*s*turn-.095*brake;
+    float swing = fan*(.43-.15*i)+.12*s*turn-.095*brake;
     swing += (.016+.04*brake)*sin(clockTime*7.2-i*.85+s*turn);
     float a = swing*s;
     mat2 rot = mat2(cos(a),sin(a),-sin(a),cos(a));
     vec2 pivot = vec2(s*1.018,.045-i*.043);
-    p.xy = pivot + rot*(p.xy-pivot);
+    vec2 blade = p.xy-pivot;
+    float span = clamp(length(blade),0.,1.);
+    p.xy = pivot + rot*blade*(1.+fan*.13);
     n.xy = rot*n.xy;
     p.z += (.12*fan+.09*brake)*max(0.,abs(p.x)-1.);
+    if (kind < .5) {
+      kind = 8.;
+      param = fan*(.22+.51*span+.31*pow(.5+.5*cos(8.*elapsed-i*.68-span*4.),3.));
+    }
   `);
   const pearl = 0xffe8c8, coal = 0x302334, bronze = 0xcc8541;
   for (const s of [-1,1]) {
     for (let i=0;i<6;i++) {
-      const angle = -.12+i*.187, ca = Math.cos(angle), sa = Math.sin(angle);
+      const angle = -.055+i*.173, ca = Math.cos(angle), sa = Math.sin(angle);
       const x0 = 1.018, y0 = .045-i*.043, z0 = .59+i*.162;
-      const length = .95-.064*i;
+      const length = 1.065-.075*i;
       const feather = (u,v) => {
-        const w = .094*Math.pow(Math.sin(Math.PI*(.08+.92*u)),.72)*(1.15-.43*u);
+        const w = .113*Math.pow(Math.sin(Math.PI*(.08+.92*u)),.72)*(1.15-.43*u);
         const along = u*length, across = w*Math.cos(v*tau)+.05*Math.sin(Math.PI*u);
         return [s*(x0+along*ca+across*sa), y0-along*sa+across*ca,
           z0+(.50-.035*i)*u+Math.sin(v*tau)*w*.52+.06*Math.sin(Math.PI*u)];
       };
       vanes.grid(10,10,feather,(u,v) => {
         if (u < .08) return bronze;
-        if (v === 0 || v === .5 || v === 1) return 0xbf8761;
+        if (v === 0 || v === .5 || v === 1) return 0xa2643e;
         return v < .5 ? pearl : 0xedbd92;
       },0,0,s*(i+1));
       vanes.tube(9,4,t=>feather(t,.5),t=>.009*(1-.68*t),coal,5,0,s*(i+1));
@@ -459,14 +492,14 @@ function addHaulerRear(b, batch, root, jet) {
         [z0+.035,.073,.069,y0,s*x0],[z0+.053,.047,.052,y0,s*x0]],8,bronze,1,0,0,.6);
     }
   }
-  addCargoBay(b,jet);
+  addCargoBay(b,jet,livery);
 }
 
-function addCargoBay(b, jet) {
-  const cream = 0xffe1bd, porcelain = 0xfff2da, ink = 0x322539, trim = 0xb76a38;
+function addCargoBay(b, jet, livery) {
+  const cream = livery(0xffe1bd,.085), porcelain = 0xfff2da, ink = 0x322539, trim = 0xb76a38;
   // Shallow steps pressed into the rear door, with a recessed delivery slot.
   function panel(x,y,profile, power=.46, sides=20) {
-    b.loft(profile.map(([z,w,h])=>[z,w,h,y,x]),sides,
+    b.loft(profile.map(([z,w,h])=>[z,w*(x===0?1.12:1),h,y,x]),sides,
       (_,v)=>profile[Math.round(v*(profile.length-1))][3],0,0,0,power);
   }
   panel(0,-.023,[
@@ -476,16 +509,16 @@ function addCargoBay(b, jet) {
     [1.593,.416,.332,ink],[1.608,.402,.322,trim],[1.635,.38,.304,cream],
     [1.663,.335,.263,cream],[1.674,.001,.001,cream]
   ],.48,28);
-  panel(0,-.086,[[1.665,.27,.052,trim],[1.68,.262,.049,ink],
+  panel(0,-.155,[[1.665,.27,.052,trim],[1.68,.262,.049,ink],
     [1.692,.248,.038,0x161833],[1.694,.001,.001,ink]],.38,12);
-  b.grid(16,1,(u,v)=>[(u-.5)*.425,-.1+v*.032,1.698],0xffda77,4,u=>u);
+  b.grid(16,1,(u,v)=>[(u-.5)*.48,-.17+v*.036,1.698],0xffda77,4,u=>u);
   for (const s of [-1,1]) {
-    b.grid(1,1,(u,v)=>[s*(.223+.019*u),-.103+v*.038,1.698],0xff851e,7);
-    const x = s*.793;
+    b.grid(1,1,(u,v)=>[s*(.246+.019*u),-.17+v*.038,1.698],0xff851e,7);
+    const x = s*.814;
     panel(x,-.103,[
       [-.92,.012,.015,ink],[-.6,.182,.15,cream],[-.08,.242,.267,porcelain],
       [.39,.256,.296,cream],[.41,.26,.3,ink],[.436,.261,.304,ink],
-      [.46,.264,.31,porcelain],[.87,.268,.316,cream],
+      [.46,.264,.31,livery(0xffce9e,.4)],[.87,.268,.316,cream],
       [.91,.269,.317,ink],[.938,.267,.317,ink],[.96,.267,.319,porcelain],
       [1.38,.237,.302,cream],[1.485,.218,.28,cream],[1.508,.206,.265,trim],
       [1.526,.201,.258,ink],[1.547,.177,.23,ink],[1.56,.158,.213,trim],

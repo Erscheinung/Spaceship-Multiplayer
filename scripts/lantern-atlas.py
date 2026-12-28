@@ -7,7 +7,7 @@ Original production texture sheet for an illustrated anime market in a fantastic
 Original production texture sheet for an illustrated anime market in a fantastical Adriatic hill town with Japanese details. Gorgeous traditionally hand-painted cel-animation background illustration, thin, confident dark warm sepia ink contour and internal lines, gouache watercolor pigment, fine faceted shadows, faded warm ivory plaster, dusty pink and slate blues, vermilion lacquer accents, high material definition, painted sunlight. NO text, letters, numbers, people, perspective, horizon, margins, labels, dividers or whitespace between cells. Precisely square canvas filled edge to edge with THREE equal columns by THREE equal rows, nine equally sized SQUARE TEXELS, hard cuts on exact thirds. Each cell is a completely separate flat ORTHOGRAPHIC FRONT ELEVATION texture, no perspective. Sprite cutout sheet: each isolated object entirely within its cell against completely flat saturated chroma green #00ff00 solid background for easy keying, never overlap cells, no shadows cast onto green, centered objects as large as possible. TOP ROW: [1] luminous scarlet ribbed cylindrical paper lantern with gold trim and small tassel, [2] golden glowing amber glass coach lamp with ornamental bronze cap and finial, [3] full round cream and gold brass clock face with radial tick marks and two hands, no numerals. MIDDLE ROW: [4] bushy leafy crown of a sunlit linden tree, dense clumps of painterly olive, ochre and forest green leaves, no trunk, [5] long planter overflowing with cascading green vines and little ivory and rose blossoms, [6] fluffy billowing cumulus cloud in white and lavender blue, wide isolated formation. BOTTOM ROW: [7] market counter, abundant heaping piles of oranges apples purple grapes in wooden crates on wooden table with burgundy cloth, [8] gilded cutout painted enamel hanging shop sign in the shape of a teapot in gold and turquoise with curling steam, [9] red and gold koi carp fish shaped painted hanging shop sign with exquisite decorative scales seen in profile.
 """
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageDraw
 import numpy as np
 
 ROOT = Path('static/textures')
@@ -20,7 +20,7 @@ def pack(idx, cell):
     out.paste(Image.fromarray(rgba), (SIZE*(idx%6), SIZE*(idx//6)))
 
 for k, name in enumerate(('walls','materials','objects')):
-    sheet = Image.open(ROOT/'lantern-source'/(name+'.webp')).convert('RGB')
+    sheet = Image.open(Path('art/lantern')/(name+'.webp')).convert('RGB')
     for i in range(9):
         x, y = i%3*418, i//3*418
         crop = sheet.crop((x+3,y+3,x+415,y+415))
@@ -39,13 +39,34 @@ for k, name in enumerate(('walls','materials','objects')):
                 alpha[edge<7+5*np.cos(yy*.11)]=0
                 crop.putalpha(Image.fromarray(alpha))
         if k==1 and i==0:
-            # Four mirrored quarters make a continuous course tile with smaller joints.
-            tile=Image.new('RGB',(824,824))
-            for u in range(2):
-                for v in range(2):
-                    q = ImageOps.mirror(crop) if u else crop
-                    tile.paste(ImageOps.flip(q) if v else q,(u*412,v*412))
-            crop=tile
+            # Re-lay courses from the actual hand-painted joints. Vary the
+            # bond and the row length without reversing a single stone.
+            cuts=(0,51,102,156,209,262,317,371,417)
+            tile=Image.new('RGB',(1080,900))
+            rows=(4,1,5,7,2,3,0,6,2,5,4,6,7,0,3,6,1,0)
+            for row,idx in enumerate(rows):
+                rowImage=Image.new('RGB',(1080,50))
+                x=-(33+109*row)%257-257
+                for segment in range(5):
+                    j=(idx+segment*3)%8
+                    band=sheet.crop((3,cuts[j],415,cuts[j+1]))
+                    w=351+(row*37+segment*23)%73
+                    # Cut each join along a mortar line.
+                    ink=np.array(band.convert('L'))[9:-9,21:-21].mean(axis=0)
+                    seam=21+int(np.argmin(ink))
+                    band=Image.fromarray(np.roll(np.array(band),-seam,axis=1))
+                    rowImage.paste(band.resize((w,50),Image.Resampling.LANCZOS),(x,0))
+                    x+=w
+                tile.paste(rowImage,(0,50*row))
+            # Worn pale edging with an inset iron groove on both sides.
+            # The rails live in the albedo, exactly flush even on tight banks.
+            rgb=np.array(tile).astype(float)
+            for x in (166,914):
+                rgb[:,x-9:x+9]=rgb[:,x-9:x+9]*.76+[43,43,41]
+                rgb[:,x-4:x+1]=rgb[:,x-4:x+1]*.43+[20,22,29]
+                rgb[:,x+1:x+4]=rgb[:,x+1:x+4]*.65+[70,64,53]
+            tile=Image.fromarray(np.clip(rgb,0,255).astype('uint8'))
+            crop=tile.crop((88,0,627,600))
         pack(k*9+i,crop)
 
 for i in [27,28]: pack(i,Image.new('RGB',(1,1),'white'))
@@ -97,4 +118,8 @@ for i in range(29,35):
             draw.point((int(x),int(y)),(l,l,l))
     pack(i,im)
 pack(35, tile)
-out.save(ROOT/'lantern.webp',quality=92,method=6)
+for idx in range(36):
+    x,y=(idx%6)*SIZE,(idx//6)*SIZE
+    assert out.crop((x,y,x+SIZE,y+SIZE)).getbbox(), f'Missing atlas cell {idx}'
+out.save(ROOT/'lantern.build.webp',quality=92,method=6)
+(ROOT/'lantern.build.webp').replace(ROOT/'lantern.webp')
