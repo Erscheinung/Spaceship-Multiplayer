@@ -1,77 +1,81 @@
 import * as THREE from 'three';
 
-const INK = 0x33283a;
-const PAPER = 0xb8754d;
-const PAPER_LIGHT = 0xdca06a;
-const PAPER_DARK = 0x744332;
-const CORD = 0x54332f;
-const CORAL = 0xd85b54;
-const BRASS = 0xe5a44e;
-const WAX = 0xff725d;
-const WAX_HOT = 0xffc05e;
+const INK = 0x39283a;
+const KRAFT = 0xd9a86c;
+const KRAFT_LIGHT = 0xe9bd7e;
+const KRAFT_SHADE = 0xc78b59;
+const CREAM = 0xffe9b1;
+const FEATHER = 0xfff4d4;
+const CORAL = 0xe65b59;
+const CORAL_DARK = 0xb82f3e;
+const WAX = 0xef4c55;
+const WAX_EDGE = 0x8f2638;
 
 const clamp01 = value => value < 0 ? 0 : value > 1 ? 1 : Number.isFinite(value) ? value : 0;
 
-// The parcel is deliberately built as four shared meshes: rounded parcel
-// body, hinged paper flaps/ribbon, glowing wax weak point, and a small brass
-// propeller.  This keeps every copy expressive while staying cheap for the
-// four-car train and makes each animation a transform of an existing child.
+// A bright, rounded paper character rather than a hard carton. Four merged
+// parts keep the two wings independently animatable while all geometry is
+// shared by pooled copies.
 export function buildParcel(kit) {
-  const body = kit.part('runaway parcel body');
-  body.box(0, 0, 0, 1.42, 1.06, 1.08, .17, PAPER);
-  body.box(0, .08, .54, 1.09, .64, .045, .045, PAPER_LIGHT, 0, .08);
-  body.tube([[-.68, .02, .59], [.68, .02, .59]], .034, CORD, 5, .04);
-  body.tube([[0, -.5, .59], [0, .5, .59]], .034, CORD, 5, .04);
-  body.tube([[-.55, .53, .05], [0, .53, .05], [.55, .53, .05]], .03, CORD, 5, .04);
-  body.plate([[-.62, .46], [0, .57], [.62, .46], [.49, .31], [0, .4], [-.49, .31]], .58, .022, .008, PAPER_DARK);
-  body.decal('paper', 0, .05, .59, .85, .5, 0, .05);
-  body.decal('stamp', .4, .3, .625, .27, .26, .12, .16);
+  const body = kit.part('light kraft parcel pillow');
+  body.ball(0, 0, 0, .8, .6, .56, KRAFT, 18, 9, 0, .16);
+  // Sculpt the single lathed pillow once, avoiding intersecting lobes.
+  const sculpt = body.mesh(), position = sculpt.geometry.attributes.position;
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+    position.setXYZ(i,
+      Math.sign(x) * Math.pow(Math.abs(x) / .8, .72) * .8,
+      Math.sign(y) * Math.pow(Math.abs(y) / .6, .72) * .6,
+      Math.sign(z) * Math.pow(Math.abs(z) / .56, .72) * .56);
+  }
+  position.needsUpdate = true;
+  sculpt.geometry.computeVertexNormals();
+  sculpt.geometry.computeBoundingBox();
+  sculpt.geometry.computeBoundingSphere();
 
-  // The sleepy face sits above the address label, so the parcel reads as a
-  // living post-office character rather than a plain box at a distance.
-  body.ball(-.18, .19, .625, .065, .045, .035, INK, 7, 3);
-  body.ball(.18, .19, .625, .065, .045, .035, INK, 7, 3);
-  body.tube([[-.27, .25, .644], [-.18, .22, .647], [-.09, .25, .644]], .021, INK, 4, 0);
-  body.tube([[.09, .25, .644], [.18, .22, .647], [.27, .25, .644]], .021, INK, 4, 0);
-  body.tube([[-.12, .03, .64], [0, -.015, .646], [.12, .03, .64]], .018, INK, 4, 0);
+  const ribbon = kit.part('parcel cream coral ribbon bow face');
+  ribbon.plate([[-.17, -.62], [.17, -.62], [.17, .62], [-.17, .62]], .61, .038, .014, CREAM, .08);
+  ribbon.plate([[-.73, -.15], [.73, -.15], [.73, .15], [-.73, .15]], .635, .04, .014, CORAL, .06);
+  ribbon.tube([[0, -.62, .55], [0, .3, .55], [0, .64, .16], [0, .62, -.4]], .075, CREAM, 6, .08);
+  ribbon.tube([[-.68, .02, .61], [.68, .02, .61]], .075, CORAL, 6, .05);
+  ribbon.ball(-.27, .68, .16, .3, .18, .1, CORAL, 9, 4, -.12, .1);
+  ribbon.ball(.27, .68, .16, .3, .18, .1, CORAL, 9, 4, .12, .1);
+  // Dark inset ellipsoids make the two bow loops read as folded openings.
+  ribbon.ball(-.27, .68, .265, .13, .08, .025, INK, 8, 3);
+  ribbon.ball(.27, .68, .265, .13, .08, .025, INK, 8, 3);
+  ribbon.ball(0, .67, .42, .14, .14, .11, CORAL_DARK, 8, 4, 0, .1);
+  ribbon.plate([[-.08, .54], [-.3, .36], [-.16, .34], [.02, .52]], .18, .035, .008, CREAM);
+  ribbon.plate([[.08, .54], [.3, .36], [.16, .34], [-.02, .52]], .18, .035, .008, CREAM);
 
-  const flaps = kit.part('runaway parcel flaps');
-  // The pivot is the parcel's upper seam. At open=0 these overlap the lid;
-  // rotation around the child origin springs them toward the pilot.
-  flaps.plate([[-.64, -.52], [.64, -.52], [.43, .28], [0, .52], [-.43, .28]], .02, .055, .035, PAPER_LIGHT, .13);
-  flaps.plate([[-.56, -.47], [.56, -.47], [0, .34]], .065, .018, .008, CORAL, .16);
-  flaps.tube([[0, -.04, .11], [.18, .28, .11], [.09, .58, .12], [.3, .82, .13]], .031, CORAL, 5, .3);
-  flaps.tube([[.03, -.03, .125], [-.08, .35, .125], [-.02, .7, .13]], .024, BRASS, 5, .28);
-  flaps.decal('letter', 0, .12, .13, .5, .34, 0, .12);
+  // One large red seal is the weak point. Curved tubes above it form the
+  // sleepy face without atlas/decal clutter.
+  ribbon.ball(0, -.06, .7, .235, .225, .085, WAX, 10, 5, 0, .12);
+  ribbon.ring(0, -.06, .79, .235, .027, WAX_EDGE, 10, 5, .07);
+  ribbon.tube([[-.36, .37, .72], [-.3, .32, .74], [-.22, .29, .74], [-.14, .32, .74], [-.08, .37, .72]], .027, INK, 4, 0);
+  ribbon.tube([[.08, .37, .72], [.14, .32, .74], [.22, .29, .74], [.3, .32, .74], [.36, .37, .72]], .027, INK, 4, 0);
 
-  const signal = kit.part('runaway parcel wax seal');
-  signal.ball(0, .04, .68, .14, .14, .075, WAX, 10, 5, 0, 1.05);
-  signal.decal('seal', 0, .04, .765, .28, .28, 0, 1.3);
-  signal.ball(0, .04, .79, .035, .035, .018, WAX_HOT, 7, 3, 0, 1.15);
-  signal.decal('stamp', -.42, .29, .635, .23, .23, -.1, .22);
-
-  const propeller = kit.part('runaway parcel propeller');
-  propeller.ring(0, 0, -.61, .31, .042, BRASS, 12, 5, .18);
-  propeller.plate([[-.065, .02], [-.11, .49], [.04, .66], [.16, .06]], -.61, .045, .018, CORAL, .1);
-  propeller.plate([[.065, -.02], [.11, -.49], [-.04, -.66], [-.16, -.06]], -.61, .045, .018, CORAL, .1);
-  propeller.ball(0, 0, -.66, .105, .105, .075, WAX, 8, 4, 0, .42);
-  propeller.tube([[-.58, 0, -.47], [-.35, 0, -.58]], .038, CORD, 5, .03);
-  propeller.tube([[.58, 0, -.47], [.35, 0, -.58]], .038, CORD, 5, .03);
-  // Two little swept paper wings sit outside the parcel silhouette and catch
-  // the pilot's view even though the spinning propeller is behind the body.
-  propeller.plate([[-.62, .02], [-1.02, .2], [-.9, .42], [-.38, .25]], .58, .045, .018, CORAL, .12);
-  propeller.plate([[.62, .02], [1.02, .2], [.9, .42], [.38, .25]], .58, .045, .018, CORAL, .12);
+  const wing = side => {
+    const b = kit.part(side < 0 ? 'parcel cream dove left wing' : 'parcel cream dove right wing');
+    const s = side;
+    // Three overlapping cream ellipsoids read as swept dove feathers at 50px;
+    // rising centres create the feathered tip without flat wing plates.
+    b.ball(s * .34, .27, .47, .4, .1, .085, CREAM, 9, 4, 0, .1);
+    b.ball(s * .12, .17, .48, .26, .11, .085, FEATHER, 9, 4, 0, .1);
+    b.ball(s * .36, .28, .48, .3, .1, .08, CREAM, 9, 4, 0, .1);
+    b.ball(s * .56, .43, .47, .23, .075, .07, FEATHER, 9, 4, 0, .1);
+    return b;
+  };
+  const leftWing = wing(-1), rightWing = wing(1);
 
   return () => {
     const group = new THREE.Group();
     const bodyMesh = body.mesh();
-    const flapMesh = flaps.mesh();
-    const signalMesh = signal.mesh();
-    const propellerMesh = propeller.mesh();
-    flapMesh.position.set(0, .51, .03);
-    signalMesh.position.set(0, 0, 0);
-    propellerMesh.position.set(0, 0, 0);
-    group.add(bodyMesh, flapMesh, signalMesh, propellerMesh);
+    const ribbonMesh = ribbon.mesh();
+    const leftMesh = leftWing.mesh();
+    const rightMesh = rightWing.mesh();
+    leftMesh.position.x = -.69;
+    rightMesh.position.x = .69;
+    group.add(bodyMesh, ribbonMesh, leftMesh, rightMesh);
 
     return {
       group,
@@ -82,41 +86,36 @@ export function buildParcel(kit) {
         const calm = state.calm ? 1 : 0;
         const time = Number.isFinite(state.time) ? state.time : 0;
         const index = Number.isFinite(state.index) ? state.index : 0;
-        const variant = ((index % 3) + 3) % 3;
-        // The lead parcel is vulnerable while deliveryVisuals still reports
-        // open=0. Keep a generous half-open reveal in that state so the wax
-        // seal is visible and the flaps never pop back shut after the tell.
-        const reveal = open > .02 ? open : ready ? .48 : 0;
-        const drift = calm ? 0 : Math.sin(time * (1.45 + variant * .18) + index * .7) * .055;
-        const nod = calm ? 0 : Math.sin(time * 2.2 + index * .9) * .035;
-        const propSpin = calm ? 0 : time * (3.8 + variant * .7) * (index % 2 ? -1 : 1);
-        const burst = done > 0 ? Math.sin(done * Math.PI) * (1 - done * .22) : 0;
+        const reveal = open > .02 ? open : ready ? .35 : 0;
+        const phase = calm ? 0 : Math.sin(time * 8.4 + index * .7);
+        const float = calm ? 0 : Math.sin(time * 2.1 + index) * .035;
+        const flap = phase * (.08 + reveal * .12 + done * .16);
+        const burst = done > 0 ? Math.sin(done * Math.PI) : 0;
+        const sealed = !ready && open < .01;
 
-        bodyMesh.position.set(0, drift, 0);
-        bodyMesh.rotation.set(nod, drift * .6, drift * .35);
-        bodyMesh.scale.setScalar(1 + burst * .09);
-        bodyMesh.userData.light = .28 + done * .42;
+        bodyMesh.position.set(0, float, 0);
+        bodyMesh.rotation.set(0, float * .35, float * .18);
+        bodyMesh.scale.setScalar(1 + burst * .08);
+        bodyMesh.userData.light = .2 + done * .28 + burst * .22;
         bodyMesh.userData.night = state.night;
 
-        flapMesh.position.set(0, .51 + drift * .3, .03);
-        flapMesh.rotation.set(Math.PI / 2 - reveal * 1.55 + nod * .25, drift * .35, drift * .7);
-        flapMesh.scale.set(1 + burst * .08, .86 + reveal * .14 + burst * .04, 1);
-        flapMesh.userData.light = .2 + reveal * .34 + done * .35;
-        flapMesh.userData.night = state.night;
+        ribbonMesh.position.set(0, float * .35 + burst * .03, .015 + reveal * .025);
+        ribbonMesh.rotation.set(-reveal * .07 + burst * .05, float * .18, float * .12);
+        ribbonMesh.scale.setScalar(1 + burst * .13);
+        ribbonMesh.userData.light = sealed ? .01 : .18 + ready * .62 + reveal * .2 + done * .3 + burst * .24;
+        ribbonMesh.userData.night = state.night;
 
-        signalMesh.position.set(0, drift * .45, .01 + reveal * .02);
-        signalMesh.rotation.set(0, 0, drift * .25);
-        signalMesh.scale.setScalar(1 + (ready ? .08 : 0) + burst * .2);
-        signalMesh.userData.light = !ready && open < .01 ? .01 : .18 + ready * 1.18 + reveal * .28 + done * .55 + burst * .35;
-        signalMesh.userData.night = state.night;
-
-        propellerMesh.position.set(0, drift * .2, 0);
-        propellerMesh.rotation.set(nod * .2, drift * .3, propSpin);
-        propellerMesh.scale.set(1 + variant * .035, 1 - variant * .02, 1);
-        propellerMesh.userData.light = .22 + done * .25;
-        propellerMesh.userData.night = state.night;
+        leftMesh.position.set(-.69, float * .3, .01);
+        rightMesh.position.set(.69, -float * .3, .01);
+        leftMesh.rotation.set(0, .04 * reveal, -.1 - flap);
+        rightMesh.rotation.set(0, -.04 * reveal, .1 + flap);
+        leftMesh.scale.set(1 + burst * .08, 1 + reveal * .1 + burst * .08, 1);
+        rightMesh.scale.set(1 + burst * .08, 1 + reveal * .1 + burst * .08, 1);
+        leftMesh.userData.light = .13 + reveal * .22 + done * .3;
+        rightMesh.userData.light = .13 + reveal * .22 + done * .3;
+        leftMesh.userData.night = state.night;
+        rightMesh.userData.night = state.night;
       }
     };
   };
 }
-
