@@ -8,6 +8,7 @@
   export let color = 'cyan';
   export let compact = false;
   export let worldLocked = false;
+  export let worlds = true;
   export let disabled = false;
   export let onchange = () => {};
   export let onability = () => {};
@@ -53,9 +54,9 @@
       <div class="hangar-colors" role="group" aria-label="Trail colour">{#each Object.entries(SHIP_COLORS) as [id, hex]}<button type="button" aria-label={id} aria-pressed={id === color} style:--swatch={hex} onclick={() => setColor(id)} {disabled}></button>{/each}</div>
     {/if}
   </div>
-  <div class="hangar-worlds" role="group" aria-label="World">
+  {#if worlds}<div class="hangar-worlds" role="group" aria-label="World">
     {#each Object.entries(WORLDS) as [id, place]}
       <button type="button" aria-pressed={id === world} onclick={() => setWorld(id)} disabled={disabled || (worldLocked && id !== world)}><img src={`/worlds/${id}.webp`} alt="" draggable="false" /><span>{compact ? place.short : place.name}</span></button>
     {/each}
-  </div>
+  </div>{/if}
 </section>

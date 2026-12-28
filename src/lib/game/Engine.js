@@ -89,6 +89,13 @@ export class Engine {
     this.settings = next; this.setWorld(next.world); this.applyFleet(next);
     if (changed) { this.hangar.entry = 1; this.hangar.direction = direction; this.hangar.ability = 0; }
   }
+  // A paused solo pilot may change ship without ending the run.
+  swapShip(settings) {
+    if (!this.sim?.solo) return;
+    const next = flightSettings({ ...this.state.settings, ships: settings.ships, colors: settings.colors }), pilot = this.state.players[0];
+    this.settings = this.state.settings = this.sim.settings = next; pilot.ship = next.ships[0]; pilot.ability = 0; this.abilityUntil = 0;
+    this.applyFleet(next, true); this.ready = this.warm();
+  }
   previewAbility() { if (this.mode === 'attract') this.hangar.ability = 1.6; }
   // Latched long enough that a quick tap always reaches a 30 Hz guest packet.
   triggerAbility() { this.abilityUntil = performance.now() + 140; }

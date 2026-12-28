@@ -120,3 +120,15 @@ test('chase camera keeps either pilot central in desktop, portrait and landscape
   for(const p of projections) { expect(p.x).toBeGreaterThan(.4);expect(p.x).toBeLessThan(.6);expect(p.y).toBeGreaterThan(.45);expect(p.y).toBeLessThan(.7); }
   expect(errors).toEqual([]);
 });
+
+test('a paused solo pilot can change ship and keep the same run', async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/'); await page.locator('button.practice').click(); await expect(page.locator('.run-stats strong')).not.toHaveText('00:00');
+  await page.keyboard.press('Escape'); const panel = page.getByRole('dialog'); const time = await page.locator('.run-stats strong').textContent();
+  await expect(panel.getByRole('heading', { name: 'Swallowtail' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Next ship' }).click(); await expect(panel.getByRole('heading', { name: 'Kestrel Express' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Resume flight' }).click();
+  await expect(page.locator('.ability-button')).toContainText('Mail Call'); await expect(page.locator('.run-stats strong')).not.toHaveText(time);
+  await page.keyboard.press('KeyE'); await expect(page.locator('.ability-button')).toHaveClass(/active/);
+  expect(errors).toEqual([]);
+});
