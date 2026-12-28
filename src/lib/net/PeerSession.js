@@ -49,7 +49,7 @@ export class PeerSession {
     this.events.status?.('Securing relay credentials…');
     const iceServers = [{ urls: ['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302'] }];
     try {
-      const response = await fetch('/api/ice', { signal: AbortSignal.timeout(10000) });
+      const response = await fetch('api/ice', { signal: AbortSignal.timeout(10000) });
       const data = await response.json();
       if (!response.ok) this.relayWarning = data.error || 'Relay service unavailable';
       if (Array.isArray(data.iceServers)) iceServers.push(...data.iceServers);

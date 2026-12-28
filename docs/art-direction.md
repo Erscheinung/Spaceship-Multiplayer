@@ -44,3 +44,7 @@ The sky follows the device's local clock (dawn at 06:00, dusk at 18:00) or a cho
 Whole frame: at most 110 draw calls and 170k triangles on desktop, 75 and 90k on phones. Every shader is compiled and every prop pooled before the Fly button appears; nothing is built, compiled or allocated during flight. The [module contract](world-contract.md) has the details, and `scripts/benchmark-flight.mjs` measures a full lap.
 
 Earlier art direction (Afterlight Skyway, November 2026) and its measurements remain in git history and [graphics-validation.md](graphics-validation.md).
+
+## Motion
+
+Even frames matter more than many frames. `createFramePacer` in `quality.js` draws on an exact fraction of the screen's refresh (60 fps at 60, 120 and 240 Hz). Judge smoothness by the spread between drawn frames, not by the average.

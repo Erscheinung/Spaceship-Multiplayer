@@ -40,7 +40,8 @@ export function paintedMaterial({ map = null, emissiveMap = null, dayGlow = .12,
 
 export function loadTexture(url, { srgb = true, anisotropy = 4 } = {}) {
   let settle; const ready = new Promise(resolve => { settle = resolve; });
-  const texture = new THREE.TextureLoader().load(url, () => settle(true), undefined, () => settle(false));
+  // Relative to the page, so the game also runs from a subfolder.
+  const texture = new THREE.TextureLoader().load(url.replace(/^\//, ''), () => settle(true), undefined, () => settle(false));
   if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = anisotropy; texture.userData.ready = ready;
   return texture;

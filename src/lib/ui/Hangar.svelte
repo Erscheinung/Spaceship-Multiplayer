@@ -38,7 +38,7 @@
 <section class="hangar" class:compact aria-roledescription="carousel" aria-label="Choose your ship">
   <!-- svelte-ignore a11y_no_noninteractive_tabindex a11y_no_noninteractive_element_interactions -->
   <div class="hangar-stage" role="group" aria-label={`${spec.name}. Swipe or use the arrow keys to change ship`} tabindex="0" onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => { origin = null; drag = 0; }}>
-    {#if compact}{#key ship}<img src={`/ships/${ship}.webp`} alt="" draggable="false" style:transform={`translateX(${drag * .4}px)`} />{/key}{/if}
+    {#if compact}{#key ship}<img src={`ships/${ship}.webp`} alt="" draggable="false" style:transform={`translateX(${drag * .4}px)`} />{/key}{/if}
   </div>
   <button class="hangar-arrow previous" type="button" aria-label="Previous ship" onclick={() => choose(-1)} {disabled}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg><span>{SHIPS[near(-1)].name}</span></button>
   <button class="hangar-arrow next" type="button" aria-label="Next ship" onclick={() => choose(1)} {disabled}><span>{SHIPS[near(1)].name}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>

@@ -31,7 +31,7 @@
   $: charge = pilot?.charge ?? 1;
   $: place = WORLDS[hud?.settings?.world ?? world];
   const fleet = () => ({ mode: routeMode, difficulty, world, ships: [ship, 'kestrel'], colors: [shipColor, 'coral'] });
-  $: deliveryHint = delivery?.endless ? delivery.destination && !delivery.restored && delivery.destination.failedAt === null && (hud?.players?.[me]?.z ?? 0) - delivery.destination.z < 160 ? 'Follow the chevrons to deliver your mail' : delivery.event : !delivery ? '' : delivery.restored ? 'Nightjar is on the air again.' : 'Hit glowing targets, collect mail, follow the chevrons';
+  $: deliveryHint = delivery?.endless ? delivery.destination && !delivery.restored && delivery.destination.failedAt === null && (hud?.players?.[me]?.z ?? 0) - delivery.destination.z < 160 ? 'Fly through the post hoop to deliver your mail' : delivery.event : !delivery ? '' : delivery.restored ? 'Nightjar is on the air again.' : 'Hit glowing targets, collect mail, fly through the post hoop';
   const time = seconds => `${String(Math.floor((seconds || 0) / 60)).padStart(2, '0')}:${String(Math.floor((seconds || 0) % 60)).padStart(2, '0')}`;
 
   onMount(() => {
@@ -373,7 +373,7 @@
     {#if paused || hud?.over || error}
       <div class="overlay"><div class="pause-panel" role="dialog" aria-modal="true" aria-label={hud?.over ? 'Run complete' : 'Flight paused'} tabindex="-1" use:focusModal>
         <h2>{error ? 'Signal lost.' : recovering ? 'Restoring your route.' : hud?.over ? delivery ? delivery.restored ? 'Back on the air.' : 'One more delivery?' : 'Good flight.' : 'Paused'}</h2>
-        <p role="status">{error || (recovering ? `${status} Your flight is held while the link recovers.` : hud?.over ? delivery ? delivery.restored ? 'Your mail reached Nightjar. The neighborhood can hear us again.' : 'Recover a letter, then follow the chevrons to the delivery bracket.' : 'Pick a ship and go again.' : solo ? 'Your run is paused.' : 'Both ships are paused. Each pilot must clear their own pause to resume.')}</p>
+        <p role="status">{error || (recovering ? `${status} Your flight is held while the link recovers.` : hud?.over ? delivery ? delivery.restored ? 'Your mail reached Nightjar. The neighborhood can hear us again.' : 'Recover a letter, then fly it through the post hoop.' : 'Pick a ship and go again.' : solo ? 'Your run is paused.' : 'Both ships are paused. Each pilot must clear their own pause to resume.')}</p>
         {#if hud?.over && delivery?.restored}<figure class="delivery-postcard" aria-label="Postcard from Nightjar Radio"><div class="postcard-art" aria-hidden="true"><span class="postcard-moon">☾</span><span class="postcard-waves">)))</span><span class="postcard-aerial">╱│╲</span><span class="postcard-shop">NIGHTJAR<br/><b>RADIO</b></span><span class="postcard-stamp">✉<small>AFTERLIGHT<br/>DELIVERED</small></span></div><figcaption>“The neighborhood can hear us again.”<small>— Nightjar Radio · {delivery.grade ?? 'DELIVERED'} · {delivery.delivered ?? delivery.recovered} {(delivery.delivered ?? delivery.recovered) === 1 ? 'letter' : 'letters'}</small></figcaption></figure>{/if}
         <button class="music-toggle pause-music-toggle" class:muted={musicMuted} type="button" aria-pressed={musicMuted} aria-label={musicMuted ? 'Unmute music' : 'Mute music'} onclick={toggleMusic}>{musicMuted ? 'Music off' : 'Music on'}</button>
         {#if musicBlocked && !musicMuted}<p class="music-note" role="status">Music playback was blocked. Resume to try again.</p>{/if}
