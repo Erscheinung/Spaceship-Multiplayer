@@ -19,7 +19,7 @@ export class Engine {
     this.world = createScene(container, { world: this.settings.world }); this.onHud = onHud; this.onPause = onPause; this.onStats = onStats;
     this.lightingPreset = normalizeLightingPreset(lightingPreset);
     this.setLightingPreset(this.lightingPreset);
-    this.objects = new Map(); this.keys = new Set(); this.touch = { x: 0, z: 0 }; this.actions = { boost:false, lift:false }; this.abilityUntil = 0; this.state = null; this.hangar = { time: 0, shift: -2.6, lift: -2.2, entry: 0, direction: 1 };
+    this.objects = new Map(); this.keys = new Set(); this.touch = { x: 0, z: 0 }; this.actions = { boost:false, lift:false }; this.abilityUntil = 0; this.state = null; this.hangar = { time: 0, entry: 0, direction: 1, ability: 0, stage: { x: .5, y: .5, w: .8, h: .8 } };
     this.orientationBasis = new THREE.Matrix4(); this.frameRight = new THREE.Vector3(); this.frameUp = new THREE.Vector3(); this.frameBack = new THREE.Vector3();
     this.bulletDirection = new THREE.Vector3(); this.bulletForward = new THREE.Vector3(0, 0, 1); this.bulletRotation = new THREE.Quaternion();
     this.mode = 'attract'; this.localId = 0; this.paused = false; this.destroyed = false; this.accumulator = 0; this.snapshotClock = 0; this.hudClock = 0; this.attractTime = 0;
@@ -97,6 +97,13 @@ export class Engine {
   releaseAll() {
     for (const [, object] of this.objects) object.obstacle ? this.world.releaseObstacle(object.obstacle, object.view) : this.recycle(object.pool, object.view);
     this.objects.clear();
+  }
+  // Back to the hangar without rebuilding the renderer or its world.
+  attract(settings = this.settings) {
+    cancelAnimationFrame(this.raf); clearInterval(this.inputTimer);
+    this.mode = 'attract'; this.network = null; this.sim = null; this.state = null; this.paused = false; this.localId = 0; this.previousPlayers = null; this.predictedPlayer = null; this.keys.clear();
+    this.releaseAll(); this.projectiles.begin(); this.projectiles.end(); this.deliveryVisuals.update({ delivery: null, players: [], time: 0, dt: 0 });
+    this.hangar.entry = 1; this.preview(settings); this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
   }
   receiveInput(input) { this.sim?.setInput(1, input); this.remoteInputTime = performance.now(); }
   receiveSnapshot(state) {

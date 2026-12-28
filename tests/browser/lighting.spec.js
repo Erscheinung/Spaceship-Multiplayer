@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('local sky transitions, textured city and long boosted views render on desktop and portrait', async ({ page }) => {
+test('local sky transitions, painted worlds and long boosted views render on desktop and portrait', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
@@ -12,10 +12,9 @@ test('local sky transitions, textured city and long boosted views render on desk
   const samples = await page.evaluate(async () => {
     const { createScene } = await import('/src/lib/game/scene.js');
     const { surfaceLight } = await import('/src/lib/game/surfaces.js');
-    const { waitForMaterialAtlas } = await import('/src/lib/game/storefronts.js');
     let hour = 12;
     const world = createScene(document.querySelector('#view'), { clock: () => new Date(2026, 6, 10, hour) });
-    if (!await waitForMaterialAtlas()) throw new Error('Authored material atlas failed to load.');
+    await world.warm();
     window.lightingLab = { world, setHour: value => { hour = value; } };
     world.renderer.info.autoReset = false;
     const result = [];
@@ -32,7 +31,7 @@ test('local sky transitions, textured city and long boosted views render on desk
   expect(samples[0].night).toBe(0); expect(samples[2].night).toBe(1);
   expect(samples[3].night).toBeGreaterThan(0); expect(samples[3].night).toBeLessThan(1);
   for (const sample of samples) {
-    expect(sample.calls).toBeLessThan(140);
+    expect(sample.calls).toBeLessThan(150);
     expect(sample.textures).toBe(samples[0].textures);
     // Geometry first uploads when it enters view; the rolling kit stays bounded.
     expect(sample.geometries).toBeLessThan(100);

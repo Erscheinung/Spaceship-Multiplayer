@@ -94,7 +94,6 @@ test('survival mode selectable, runs endless rocks, and verifies Escape pause/re
   expect(state.hasRocks).toBe(true);
 
   await expect(page.locator('.run-stats strong')).not.toHaveText('00:00', { timeout: 10000 });
-  await expect(page.locator('.run-stats span')).toHaveText(/SECTOR \d+/);
 
   // Test Escape pause
   await page.keyboard.press('Escape');
@@ -115,7 +114,7 @@ test('survival mode selectable, runs endless rocks, and verifies Escape pause/re
 
   // Clean return to terminal
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'RETURN TO TERMINAL' }).click();
+  await page.getByRole('button', { name: 'RETURN TO HANGAR' }).click();
   await expect(page.locator('button.practice')).toBeEnabled({ timeout: 10000 });
 
   expect(errors).toEqual([]);

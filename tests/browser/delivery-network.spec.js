@@ -169,7 +169,7 @@ test('real delivery peers keep host mail canonical across pause, recovery and re
     const code = await host.locator('.room-code').textContent();
     await guest.getByRole('button', { name: 'JOIN WITH CODE' }).click();
     await guest.getByLabel('ROOM PASSCODE').fill(code);
-    await guest.getByRole('button', { name: 'CONNECT & FLY' }).click();
+    await guest.getByRole('button', { name: 'Connect and fly' }).click();
     await expect(host.locator('.run-stats')).toBeVisible();
     await expect(guest.locator('.run-stats')).toBeVisible();
     await expect.poll(() => host.evaluate(() => Boolean(window.__deliveryEngine?.sim?.state?.delivery))).toBe(true);

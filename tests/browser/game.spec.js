@@ -27,7 +27,7 @@ test('procedural WebGL scene, solo play, Escape freeze/resume, clean return', as
   await page.getByRole('button', { name: 'RESUME FLIGHT' }).click(); await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.run-stats strong')).not.toHaveText(pausedTime);
   await page.screenshot({ path: 'test-results/flight-desktop.png' });
-  await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'RETURN TO TERMINAL' }).click();
+  await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'RETURN TO HANGAR' }).click();
   await expect(page.getByRole('button', { name: 'CREATE A ROOM' })).toBeEnabled();
   expect(await page.locator('canvas').count()).toBe(1); expect(errors).toEqual([]);
 });
@@ -44,7 +44,7 @@ test('two real peers join, receive state, pause from either side and detect expl
     await expect(host.locator('.room-code')).toHaveText(/^[A-Z0-9]{4}$/);
     const code = await host.locator('.room-code').textContent();
     await guest.getByRole('button', { name: 'JOIN WITH CODE' }).click();
-    await guest.getByLabel('ROOM PASSCODE').fill(code); await guest.getByRole('button', { name: 'CONNECT & FLY' }).click();
+    await guest.getByLabel('ROOM PASSCODE').fill(code); await guest.getByRole('button', { name: 'Connect and fly' }).click();
     await expect(host.locator('.run-stats')).toBeVisible(); await expect(guest.locator('.run-stats')).toBeVisible();
     await expect(guest.locator('.run-stats strong')).not.toHaveText('00:00', { timeout: 15000 });
     await guest.keyboard.press('Escape');
@@ -62,7 +62,7 @@ test('two real peers join, receive state, pause from either side and detect expl
     // Test deliberate departure here; network-recovery.spec.js separately closes
     // the actual transport and checks same-peer recovery under jitter/loss.
     await host.keyboard.press('Escape');
-    await host.getByRole('button', { name: 'RETURN TO TERMINAL' }).click();
+    await host.getByRole('button', { name: 'RETURN TO HANGAR' }).click();
     await expect(guest.getByText('Signal lost.', { exact: true })).toBeVisible();
     expect(errors.concat(guestErrors)).toEqual([]);
   } finally { await context.close(); }

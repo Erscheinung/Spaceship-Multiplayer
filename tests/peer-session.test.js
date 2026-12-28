@@ -207,3 +207,20 @@ test('disposable streams use the non-retransmitted channel while controls stay r
   assert.deepEqual(reliable.map(m => m.type), ['pause', 'snapshot']);
   session.destroy();
 });
+
+test('the guest ship travels with the join and can change with a replay request', () => {
+  const { session } = setup(); session.host = true;
+  const guest = new EventEmitter(); guest.peer = 'g'; guest.metadata = { game: 'neon-wing-city-v9', color: 'gold', ship: 'manta' }; guest.close = () => {};
+  session.acceptConnection(guest);
+  assert.equal(session.settings.ships[1], 'manta'); assert.equal(session.settings.colors[1], 'gold');
+  session.destroy();
+
+  const second = setup().session; second.host = true; second.started = true; const asked = [];
+  second.connection = { open: true, dataChannel: { bufferedAmount: 0 }, send() {}, close() {} }; second.events.replayRequest = ship => asked.push(ship);
+  second.receive({ type: 'replay-request', sequence: 1, requestId: 1, ship: 'swallowtail' });
+  second.receive({ type: 'replay-request', sequence: 2, requestId: 2, ship: '__proto__' });
+  assert.deepEqual(asked, ['swallowtail', null]); second.destroy();
+
+  const sent = [], client = setup().session; client.connection = { open: true, dataChannel: { bufferedAmount: 0 }, send: m => sent.push(m), close() {} };
+  client.requestReplay('manta'); assert.equal(sent[0].ship, 'manta'); client.destroy();
+});

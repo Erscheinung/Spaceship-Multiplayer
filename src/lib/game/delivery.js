@@ -166,7 +166,7 @@ export function createDeliveryState(endless = false, world = 'postlands') {
   return {
     world,
     phase: 'intro',
-    endless, nextEncounter: 5, encounterSerial: 0, bag: [], event: 'LASERS AUTO-FIRE · break amber orbs · collect diamond upgrades', district: 0, postcards: [], deliveries: 0,
+    endless, nextEncounter: 5, encounterSerial: 0, bag: [], event: 'Your lasers fire themselves. Break amber orbs and grab diamonds.', district: 0, postcards: [], deliveries: 0,
     elapsed: 0,
     deadline: DELIVERY_DEADLINE,
     recovered: 0,
@@ -371,7 +371,7 @@ function updateCrab(target, time, callbacks, delivery) {
       target.completedAt = time;
       target.stage = 'repaired';
       delivery.repaired++;
-      if (delivery.endless) delivery.event = 'SIGN REPAIRED · +250 · collect the released bulb';
+      if (delivery.endless) delivery.event = 'Sign repaired, +250. Grab the bulb.';
       addRelease(delivery, target, 'bulb', 'repair-bulb', time, 0, -.5);
       callbacks.score?.(250);
       callbacks.effect?.(target.x, target.z, 'cyan', target.y);
@@ -573,7 +573,7 @@ export function collectDelivery(delivery, { players, playerStarts, releaseStarts
         delivery.deliveries++;
         const card = ['Nightjar Radio', 'Comet Coffee', 'Moss & Moon'][delivery.district];
         if (!delivery.postcards.includes(card)) delivery.postcards.push(card);
-        delivery.event = `${card} restored · postcard collected`;
+        delivery.event = `${card} is back on the air. Postcard collected.`;
         delivery.nextEncounter = Math.max(delivery.nextEncounter, time + 7);
       }
       delivery.rack.forEach(rack => { rack.letters = 0; rack.bulbs = 0; });
@@ -660,7 +660,7 @@ function spawnRoamingEncounter(delivery, players, time, random) {
     target.id += `-event-${delivery.encounterSerial}`;
     target.encounter += `-event-${delivery.encounterSerial}`;
   }
-  delivery.event = { moth: 'STATIC MOTH · align with the glowing chest', parcel: 'PARCEL TRAIN · aim at the first seal', crab: 'SIGN CRAB · climb to its cyan socket · laser repairs the sign', sorter: 'NIGHT SORTER · open three glowing drawers' }[kind];
+  delivery.event = { moth: 'Static moth: line up with its glowing chest', parcel: 'Parcel train: hit the first seal', crab: 'Sign crab: climb to its cyan socket', sorter: 'Night sorter: open three glowing drawers' }[kind];
   delivery.nextEncounter = time + 15 + random() * 5;
   if (delivery.encounterSerial % 4 === 0 && !delivery.destination) {
     delivery.district = Math.floor(delivery.encounterSerial / 4 - 1) % 3;

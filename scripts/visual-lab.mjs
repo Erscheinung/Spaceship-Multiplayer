@@ -34,7 +34,7 @@ const shoot = async name => {
       e.state = { time: t, settings: e.settings, players: [p, { ...p, id: 1, active: false }], rocks: [], pickups: [], effects: [], bullets: [], delivery: null, obstacles: cityObstacles(t, [p], world) }; e.previousPlayers = null; e.accumulator = 1 / 60;
     }
     let calls = 0, triangles = 0;
-    for (let i = 0; i < 40; i++) { e.world.renderer.info.reset(); if (s.zoom) e.hangar.time = 1.2; e.draw(1 / 60); e.world.render(e.renderTime(), e.renderPlayer(), 1 / 60, false, s.zoom ? e.hangar : null); calls = Math.max(calls, e.world.renderer.info.render.calls); triangles = Math.max(triangles, e.world.renderer.info.render.triangles); }
+    for (let i = 0; i < 40; i++) { e.world.renderer.info.reset(); if (s.zoom) { e.hangar.time = 1.2; e.hangar.stage = { x: .5, y: .5, w: 1, h: 1 }; } e.draw(1 / 60); e.world.render(e.renderTime(), e.renderPlayer(), 1 / 60, false, s.zoom ? e.hangar : null); calls = Math.max(calls, e.world.renderer.info.render.calls); triangles = Math.max(triangles, e.world.renderer.info.render.triangles); }
     const m = e.world.renderer.info.memory; e.world.renderer.domElement.dataset.done = '1';
     window.__hold = setInterval(() => {}, 1e6);
     e.world.render(e.renderTime(), e.renderPlayer(), 1 / 60, false, s.zoom ? e.hangar : null);
