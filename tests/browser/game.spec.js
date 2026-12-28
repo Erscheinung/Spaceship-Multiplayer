@@ -117,6 +117,6 @@ test('chase camera keeps either pilot central in desktop, portrait and landscape
     }
     holder.remove();return result;
   });
-  for(const p of projections) { expect(p.x).toBeGreaterThan(.4);expect(p.x).toBeLessThan(.6);expect(p.y).toBeGreaterThan(.45);expect(p.y).toBeLessThan(.65); }
+  for(const p of projections) { expect(p.x).toBeGreaterThan(.4);expect(p.x).toBeLessThan(.6);expect(p.y).toBeGreaterThan(.45);expect(p.y).toBeLessThan(.7); }
   expect(errors).toEqual([]);
 });

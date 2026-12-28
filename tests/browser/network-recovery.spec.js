@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 test('disposable state tolerates jitter/loss and the same pilots recover a closed transport', async ({ browser }) => {
   const context = await browser.newContext({ permissions: ['local-network-access'] });
   await context.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
-  await context.route(/\/@id\/.*env\/dynamic\/public/, route => route.fulfill({ contentType: 'application/javascript', body: 'export const env = { PUBLIC_PEER_HOST: "127.0.0.1", PUBLIC_PEER_PORT: "9000", PUBLIC_PEER_PATH: "/", PUBLIC_PEER_SECURE: "false" };' }));
+  await context.route(/\/@id\/.*env\/dynamic\/public/, route => route.fulfill({ contentType: 'application/javascript', body: `export const env = { PUBLIC_PEER_HOST: "127.0.0.1", PUBLIC_PEER_PORT: "${process.env.SIGNAL_PORT || 9000}", PUBLIC_PEER_PATH: "/", PUBLIC_PEER_SECURE: "false" };` }));
   const host = await context.newPage(), guest = await context.newPage();
   const errors = [];
   for (const page of [host, guest]) page.on('pageerror', error => errors.push(error.message));

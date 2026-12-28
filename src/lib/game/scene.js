@@ -104,9 +104,9 @@ export function createScene(container, { clock, quality = detectQuality(), world
         const back = (portrait ? 11.5 : 11.5) + surge * 1.4;
         desired.set(point.x - frame.forward.x * back + frame.up.x * 3.1, point.y - frame.forward.y * back + frame.up.y * 3.1, point.z - frame.forward.z * back + frame.up.z * 3.1);
         // Yield a little toward the centreline: the ship drifts across frame.
-        desired.addScaledVector(sway.set(frame.right.x, frame.right.y, frame.right.z), -player.x * .16);
+        desired.addScaledVector(sway.set(frame.right.x, frame.right.y, frame.right.z), -player.x * (portrait ? .035 : .1));
         camera.position.lerp(desired, initialized ? 1 - Math.exp(-dt * 10) : 1);
-        const ahead = worldPosition(player.x * .88, (player.y ?? 0) + .2, player.z - 20, time); look.set(ahead.x, ahead.y, ahead.z);
+        const ahead = worldPosition(player.x * (portrait ? .985 : .95), (player.y ?? 0) + .2, player.z - 20, time); look.set(ahead.x, ahead.y, ahead.z);
         camera.up.lerp(cameraUp.set(frame.up.x, frame.up.y, frame.up.z), initialized ? 1 - Math.exp(-dt * 5) : 1).normalize();
         const fov = (portrait ? 76 : 63) + surge * 11;
         camera.fov += (fov - camera.fov) * (initialized ? 1 - Math.exp(-dt * 4) : 1); camera.updateProjectionMatrix(); initialized = true;

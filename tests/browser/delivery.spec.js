@@ -1,16 +1,5 @@
 import { test, expect } from '@playwright/test';
 
-const isDarwin = process.platform === 'darwin';
-
-test.use({
-  launchOptions: {
-    args: isDarwin
-      ? ['--enable-webgl', '--use-angle=metal']
-      : ['--enable-webgl', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-  },
-  viewport: isDarwin ? { width: 1440, height: 900 } : { width: 640, height: 360 }
-});
-
 function collectErrors(page) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -79,6 +68,7 @@ test('survival mode selectable, runs endless rocks, and verifies Escape pause/re
   await tapEngine(page);
   await open(page);
 
+  await page.locator('.options summary').click();
   await page.locator('#route-mode').selectOption('survival');
   expect(await page.locator('#route-mode').inputValue()).toBe('survival');
   await page.locator('#difficulty').selectOption('easy');
