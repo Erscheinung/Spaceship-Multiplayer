@@ -3,6 +3,8 @@
 // short hairpins and gentle crests are mixed so a pilot can read the next
 // opening before committing to a turn.
 export const FLIGHT_SPEED = 14;
+// Outward pull in a bend. Every ship can out-steer it, even at full boost.
+export const BEND_DRIFT = .13;
 const PERIOD = 1800;
 const SPACING = 2;
 const COUNT = PERIOD / SPACING;
@@ -16,7 +18,17 @@ for (let i = 1; i <= COUNT; i++) {
   const h = heading((i - .5) * SPACING), previous = samples[i - 1];
   samples.push({ x: previous.x + Math.sin(h) * SPACING, z: previous.z - Math.cos(h) * SPACING });
 }
+// Callers ask for the same few distances many times per frame. Frames are
+// treated as read-only everywhere, so recent ones are shared.
+const recent = new Map();
 export function courseFrame(distance) {
+  let frame = recent.get(distance);
+  if (frame) return frame;
+  if (recent.size > 600) recent.clear();
+  frame = computeFrame(distance); recent.set(distance, frame);
+  return frame;
+}
+function computeFrame(distance) {
   const cycle = Math.floor(distance / PERIOD), s = distance - cycle * PERIOD;
   const index = Math.min(COUNT - 1, Math.floor(s / SPACING)), t = s / SPACING - index;
   const a = samples[index], b = samples[index + 1], h = heading(s);
@@ -37,42 +49,41 @@ export function worldPosition(x, y, z, time) {
 // Kept for existing integrations; scene code uses the complete route frame.
 export const roadCenter = distance => courseFrame(distance).x;
 export const worldX = (x, z, time) => worldPosition(x, 0, z, time).x;
-// Collision pieces are deliberately sparse and leave a readable lane on each
-// side. The procedural city can be dense between these pieces without making
-// the game a trial-and-error obstacle course.
-export function cityObstacles(time, players = [{ z: 0 }]) {
-  const distance = time * FLIGHT_SPEED, result = [], seen = new Set();
+// Collision pieces are deliberately sparse and always leave a readable lane.
+// Each world owns a six-block phrase. `type` names the landmark its renderer
+// draws; the box is the whole collision volume, so artwork must match it.
+// Towers stand from the deck (y=-4) to height-4. Gates span low..high about y.
+const PHRASES = {
+  postlands: [
+    { type: 'belltower', kind: 'tower', x: 0, width: 6, depth: 7, height: 13 },
+    { type: 'postoffice', kind: 'tower', x: -8.5, width: 7, depth: 8, height: 16 },
+    { type: 'cherryhouse', kind: 'tower', x: 8.5, width: 7, depth: 8, height: 20 },
+    { type: 'redbridge', kind: 'gate', x: 0, dz: -10, y: 13, width: 30, depth: 3, height: 3 },
+    { type: 'aqueduct', kind: 'gate', x: 0, dz: -4, y: 4.5, width: 30, depth: 1.6, height: 2.4 },
+    { type: 'windmill', kind: 'tower', x: 5.5, weave: true, width: 5, depth: 6, height: 11 }
+  ],
+  lantern: [
+    { type: 'clocktower', kind: 'tower', x: 0, width: 6, depth: 7, height: 14 },
+    { type: 'teahouse', kind: 'tower', x: -8.5, width: 7, depth: 8, height: 15 },
+    { type: 'marketstack', kind: 'tower', x: 8.5, width: 7, depth: 8, height: 19 },
+    { type: 'trambridge', kind: 'gate', x: 0, dz: -10, y: 13, width: 30, depth: 4, height: 3 },
+    { type: 'lanternspan', kind: 'gate', x: 0, dz: -4, y: 4.5, width: 30, depth: 1.2, height: 2.4 },
+    { type: 'kiosk', kind: 'tower', x: 5.5, weave: true, width: 5, depth: 6, height: 11 }
+  ]
+};
+export const OBSTACLE_TYPES = Object.freeze(Object.fromEntries(Object.entries(PHRASES).map(([world, phrase]) => [world, Object.freeze(phrase.map(piece => Object.freeze({ ...piece })))])));
+export const OBSTACLE_SPACING = 48;
+export function cityObstacles(time, players = [{ z: 0 }], world = 'postlands') {
+  const distance = time * FLIGHT_SPEED, result = [], seen = new Set(), phrase = PHRASES[world] ?? PHRASES.postlands;
   for (const player of players) {
-    const first = Math.max(0, Math.floor((distance - player.z - 40) / 48));
+    const first = Math.max(0, Math.floor((distance - player.z - 40) / OBSTACLE_SPACING));
     for (let section = first; section < first + 7; section++) {
       if (seen.has(section)) continue;
       seen.add(section);
-      // Keep this anchor stable: it is the first visible building at launch.
-      const z = distance - 68 - section * 48;
-      const phase = ((section % 6) + 6) % 6;
-      const id = section * 10;
-      if (phase === 0) {
-        result.push({ id, kind: 'tower', x: 0, z, width: 6, depth: 7, height: 13, district: 'old-town' });
-      } else if (phase === 1) {
-        // A side facade makes the pilot thread a close gap while the opposite
-        // curb remains open and visible.
-        result.push({ id, kind: 'tower', x: -8.5, z, width: 7, depth: 8, height: 16, district: 'market' });
-      } else if (phase === 2) {
-        result.push({ id, kind: 'tower', x: 8.5, z, width: 7, depth: 8, height: 20, district: 'terrace' });
-      } else if (phase === 3) {
-        // An overhead skybridge leaves the low lane completely clear. Climbers
-        // can take the dramatic upper route, while Scenic pilots stay below.
-        result.push({ id, kind: 'gate', x: 0, z: z - 10, y: 13, width: 22, depth: 1.4, height: 3, district: 'highline' });
-      } else if (phase === 4) {
-        // A low cross-street beam rewards a lift, but has generous headroom and
-        // can always be passed by holding the route centre.
-        result.push({ id, kind: 'gate', x: 0, z: z - 4, y: 4.5, width: 24, depth: 1.2, height: 2.4, district: 'canal' });
-      } else {
-        result.push({ id, kind: 'tower', x: section % 2 ? -5.5 : 5.5, z, width: 5, depth: 6, height: 11, district: 'garden' });
-      }
-      // Corner posts frame every block and are intentionally outside the
-      // playable lane. They make turns legible without becoming surprise hits.
-      for (const side of [-1, 1]) result.push({ id: id + (side < 0 ? 1 : 2), kind: 'pole', x: side * 14.8, z: z - 18, width: 1, depth: 1, height: 25, district: 'street' });
+      // Keep this anchor stable: it is the first visible landmark at launch.
+      const piece = phrase[section % 6];
+      result.push({ id: section * 10, type: piece.type, kind: piece.kind, x: piece.weave && section % 12 > 5 ? -piece.x : piece.x,
+        z: distance - 68 - section * OBSTACLE_SPACING + (piece.dz ?? 0), ...(piece.y === undefined ? {} : { y: piece.y }), width: piece.width, depth: piece.depth, height: piece.height });
     }
   }
   return result;

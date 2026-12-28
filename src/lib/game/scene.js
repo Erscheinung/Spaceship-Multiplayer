@@ -5,60 +5,118 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { makeSkyline, disposeObject } from './procedural.js';
-import { worldPosition, courseFrame, FLIGHT_SPEED } from './course.js';
-import { acquireStorefrontAtlas } from './storefronts.js';
+import { disposeObject } from './procedural.js';
+import { worldPosition, courseFrame, FLIGHT_SPEED, OBSTACLE_TYPES } from './course.js';
 import { createAtmosphere } from './atmosphere.js';
-import { surfaceMaterial, SURFACE } from './surfaces.js';
-import { createRoad } from './road.js';
+import { detectQuality, createResolutionGovernor } from './quality.js';
+import { WORLD_MODULES } from './worlds/index.js';
 
-export function createScene(container, { clock } = {}) {
-  const releaseStorefronts = acquireStorefrontAtlas();
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xa5ddd6); scene.fog = new THREE.Fog(0xa5ddd6,80,260);
-  const renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5)); renderer.toneMapping=THREE.NoToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.domElement.setAttribute('aria-label','Neon Wing illustrated 3D city flight'); container.appendChild(renderer.domElement);
-  const camera = new THREE.PerspectiveCamera(65,1,.1,450);
-  const hemisphere = new THREE.HemisphereLight(0xffffff,0x789597,2.2); scene.add(hemisphere);
-  const sun = new THREE.DirectionalLight(0xffefd3,2.4);sun.position.set(-25,45,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
-  Object.assign(sun.shadow.camera,{left:-45,right:45,top:60,bottom:-60,near:1,far:180});sun.shadow.bias=-.0003;sun.shadow.normalBias=.05;scene.add(sun,sun.target);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400,1400),surfaceMaterial(0x70828a, SURFACE.plaster, { world: true })); ground.receiveShadow=true;ground.rotation.x=-Math.PI/2;ground.position.y=-4.2;scene.add(ground);
-  const updateRoad = createRoad(scene);
-  const clouds=new THREE.Group();
-  for(let i=0;i<7;i++){
-    const cloud=new THREE.Group();
-    for(let puff=0;puff<3;puff++){
-      const c=new THREE.Mesh(new THREE.SphereGeometry(1,8,5),new THREE.MeshToonMaterial({color:0xf2eddd}));
-      c.scale.set(8+puff*2,2.2+puff*.5,4);c.position.set(puff*7,puff%2,0);cloud.add(c);
-    }
-    cloud.position.set(Math.sin(i*23)*170,45+i%4*10,-80-i*35);clouds.add(cloud);
-  }scene.add(clouds);
-  const sightGeometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.8,0,0),new THREE.Vector3(-.25,0,0),new THREE.Vector3(.25,0,0),new THREE.Vector3(.8,0,0),new THREE.Vector3(0,-.8,0),new THREE.Vector3(0,-.25,0),new THREE.Vector3(0,.25,0),new THREE.Vector3(0,.8,0)]);
-  const sight=new THREE.LineSegments(sightGeometry,new THREE.LineBasicMaterial({color:0xfff4d9,depthTest:false,transparent:true,opacity:.9}));sight.renderOrder=10;scene.add(sight);
-  const city=makeSkyline(scene);
-  const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
-  const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.16,.3,1.1);composer.addPass(bloom);const output=new OutputPass();composer.addPass(output);const antialias=new ShaderPass(FXAAShader);composer.addPass(antialias);
-  const atmosphere = createAtmosphere(scene, hemisphere, sun, bloom, clock);
-  scene.background=null;
-  let portrait=false, initialized=false;
-  const resize=()=>{const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;camera.aspect=w/h;portrait=camera.aspect<.85;camera.fov=portrait?78:65;camera.updateProjectionMatrix();renderer.setSize(w,h);composer.setSize(w,h);const ratio=renderer.getPixelRatio();antialias.uniforms.resolution.value.set(1/(w*ratio),1/(h*ratio));};
-  const observer=new ResizeObserver(resize);observer.observe(container);resize();
-  const look=new THREE.Vector3(), desired=new THREE.Vector3(), cameraUp=new THREE.Vector3();
-  return {scene,renderer,camera,setSkyPreset: atmosphere.setSkyPreset,resetCamera(){initialized=false;},render(time,player={x:0,z:7},dt=1/60,brutal=false){
-    const frame=courseFrame(time*FLIGHT_SPEED-player.z), point=worldPosition(player.x,player.y ?? 0,player.z,time);
-    city(time,player.z);ground.position.set(frame.x,-8,frame.z);clouds.position.set(frame.x,0,frame.z);
-    const section=Math.floor((time*FLIGHT_SPEED-player.z)/2);
-    updateRoad(section);
-    const back=portrait?10.5:12;
-    desired.set(point.x-frame.forward.x*back+frame.up.x*2.6,point.y-frame.forward.y*back+frame.up.y*2.6,point.z-frame.forward.z*back+frame.up.z*2.6);
-    camera.position.lerp(desired,initialized?1-Math.exp(-dt*9):1);
-    const ahead=worldPosition(player.x,(player.y ?? 0)-1,player.z-18,time);
-    look.set(ahead.x,ahead.y,ahead.z);
-    camera.up.lerp(cameraUp.set(frame.up.x,frame.up.y,frame.up.z),initialized?1-Math.exp(-dt*5):1).normalize();
-    const fov=(portrait?78:65)+(player.boost ?? 0)*.25;
-    camera.fov+=(fov-camera.fov)*(1-Math.exp(-dt*4));camera.updateProjectionMatrix();
-    atmosphere.update(camera, point);
-    camera.lookAt(look);sight.visible=brutal;
-    const aim=worldPosition(player.x,player.y ?? 0,player.z-35,time);sight.position.set(aim.x,aim.y,aim.z);sight.quaternion.copy(camera.quaternion);initialized=true;composer.render();
-  },dispose(){observer.disconnect();disposeObject(scene);releaseStorefronts();sun.shadow.dispose();bloom.dispose();output.dispose();antialias.dispose();composer.dispose();renderer.dispose();renderer.domElement.remove();}};
+export function createScene(container, { clock, quality = detectQuality(), world = 'postlands' } = {}) {
+  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xa5ddd6, 80, 260);
+  // The phone tier renders straight to the canvas: tile GPUs resolve MSAA
+  // almost for free, while every full-screen pass costs them dearly.
+  const renderer = new THREE.WebGLRenderer({ antialias: !quality.bloom, powerPreference: 'high-performance' });
+  const maxRatio = Math.min(window.devicePixelRatio || 1, quality.dpr);
+  renderer.setPixelRatio(maxRatio); renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.domElement.setAttribute('aria-label', 'Neon Wing illustrated 3D city flight'); container.appendChild(renderer.domElement);
+  const camera = new THREE.PerspectiveCamera(65, 1, .3, quality.far + 420);
+  const hemisphere = new THREE.HemisphereLight(0xffffff, 0x789597, 2.2); scene.add(hemisphere);
+  const sun = new THREE.DirectionalLight(0xffefd3, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(quality.shadow, quality.shadow);
+  Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 56, bottom: -56, near: 1, far: 190 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; scene.add(sun, sun.target);
+  const sightGeometry = new THREE.BufferGeometry().setFromPoints([[-.8, 0], [-.25, 0], [.25, 0], [.8, 0], [0, -.8], [0, -.25], [0, .25], [0, .8]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+  const sight = new THREE.LineSegments(sightGeometry, new THREE.LineBasicMaterial({ color: 0xfff4d9, depthTest: false, transparent: true, opacity: .9 })); sight.renderOrder = 10; scene.add(sight);
+  let composer = null, bloom = null, output = null, antialias = null;
+  if (quality.bloom) {
+    composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+    bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .16, .3, 1.1); composer.addPass(bloom); output = new OutputPass(); composer.addPass(output); antialias = new ShaderPass(FXAAShader); composer.addPass(antialias);
+  }
+  const atmosphere = createAtmosphere(scene, hemisphere, sun, bloom ?? { strength: 0 }, clock);
+  let portrait = false, initialized = false, frames = 0;
+  const resize = () => {
+    const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return;
+    camera.aspect = w / h; portrait = camera.aspect < .85; camera.fov = portrait ? 76 : 63; camera.updateProjectionMatrix();
+    renderer.setSize(w, h); composer?.setSize(w, h);
+    const ratio = renderer.getPixelRatio(); antialias?.uniforms.resolution.value.set(1 / (w * ratio), 1 / (h * ratio));
+  };
+  const governor = createResolutionGovernor({ max: maxRatio, min: Math.min(maxRatio, quality.minDpr) }, ratio => { renderer.setPixelRatio(ratio); composer?.setPixelRatio(ratio); resize(); });
+  const observer = new ResizeObserver(resize); observer.observe(container); resize();
+
+  // Exactly one world is alive. Its obstacle landmarks are built once per
+  // type; later copies are clones that share geometry, material and textures.
+  let current = null, currentId = null, prototypes = new Map(), idle = new Map();
+  function clearWorld() {
+    if (!current) return;
+    current.dispose(); for (const list of idle.values()) for (const o of list) o.removeFromParent();
+    prototypes.forEach(o => disposeObject(o)); prototypes = new Map(); idle = new Map(); current = null;
+  }
+  function setWorld(id) {
+    if (id === currentId) return current;
+    clearWorld(); currentId = id;
+    current = WORLD_MODULES[id]({ scene, renderer, camera, quality });
+    atmosphere.setPalette(current.sky);
+    for (const piece of OBSTACLE_TYPES[id]) prototypes.set(piece.type, current.obstacle(piece));
+    initialized = false;
+    return current;
+  }
+  const acquireObstacle = type => { const free = idle.get(type)?.pop(); if (free) { free.visible = true; return free; } const o = prototypes.get(type).clone(); scene.add(o); return o; };
+  const releaseObstacle = (type, o) => { o.visible = false; if (!idle.has(type)) idle.set(type, []); idle.get(type).push(o); };
+
+  const draw = () => composer ? composer.render() : renderer.render(scene, camera);
+  // Compile every program and upload every buffer behind the menu, so the
+  // first bell tower, bullet or impact never costs a frame in flight.
+  async function warm(extra = []) {
+    const id = currentId;
+    await Promise.all(current.ready ? [current.ready] : []);
+    if (id !== currentId) return;
+    const stage = new THREE.Group(), hidden = [];
+    for (const o of prototypes.values()) stage.add(o);
+    for (const o of extra) { if (!o.visible) { o.visible = true; hidden.push(o); } if (!o.parent) stage.add(o); }
+    stage.position.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(60)); scene.add(stage);
+    const culled = []; scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+    try { await renderer.compileAsync(scene, camera); if (id === currentId) { const target = new THREE.WebGLRenderTarget(16, 16); renderer.setRenderTarget(target); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); renderer.setRenderTarget(null); target.dispose(); } }
+    finally { for (const o of culled) o.frustumCulled = true; for (const o of hidden) o.visible = false; stage.removeFromParent(); for (const o of [...stage.children]) stage.remove(o); }
+  }
+
+  const look = new THREE.Vector3(), desired = new THREE.Vector3(), cameraUp = new THREE.Vector3(), sway = new THREE.Vector3();
+  setWorld(world);
+  return {
+    scene, renderer, camera, quality, setWorld, warm, acquireObstacle, releaseObstacle, governor,
+    get worldId() { return currentId; }, get lighting() { return atmosphere.lighting; },
+    setSkyPreset: atmosphere.setSkyPreset, resetCamera() { initialized = false; },
+    render(time, player = { x: 0, z: 7 }, dt = 1 / 60, brutal = false, hangar = null) {
+      const distance = time * FLIGHT_SPEED - player.z, frame = courseFrame(distance), point = worldPosition(player.x, player.y ?? 0, player.z, time);
+      const boost = player.boost ?? 0, surge = Math.max(0, boost - 25) / 35;
+      if (hangar) {
+        // Hangar view: a slow three-quarter pass around the ship on show.
+        const a = .62 + Math.sin(hangar.time * .28) * .34, r = portrait ? 11.5 : 9;
+        const ahead = Math.cos(a) * r, aside = Math.sin(a) * r;
+        desired.set(point.x - frame.forward.x * ahead + frame.right.x * aside + frame.up.x * 2.5, point.y - frame.forward.y * ahead + frame.right.y * aside + frame.up.y * 2.5, point.z - frame.forward.z * ahead + frame.right.z * aside + frame.up.z * 2.5);
+        const shiftX = portrait ? 0 : hangar.shift ?? -2.6, shiftY = portrait ? hangar.lift ?? -2.2 : 0;
+        // Move the look-at point sideways in view space to frame beside the UI.
+        sway.set(desired.x - point.x, desired.y - point.y, desired.z - point.z).cross(cameraUp.set(0, 1, 0)).normalize();
+        look.set(point.x + sway.x * -shiftX, point.y + shiftY, point.z + sway.z * -shiftX);
+        camera.position.copy(desired); camera.up.set(0, 1, 0);
+        const fov = portrait ? 58 : 46; if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+        initialized = false;
+      } else {
+        const back = (portrait ? 11.5 : 11.5) + surge * 1.4;
+        desired.set(point.x - frame.forward.x * back + frame.up.x * 3.1, point.y - frame.forward.y * back + frame.up.y * 3.1, point.z - frame.forward.z * back + frame.up.z * 3.1);
+        // Yield a little toward the centreline: the ship drifts across frame.
+        desired.addScaledVector(sway.set(frame.right.x, frame.right.y, frame.right.z), -player.x * .16);
+        camera.position.lerp(desired, initialized ? 1 - Math.exp(-dt * 10) : 1);
+        const ahead = worldPosition(player.x * .88, (player.y ?? 0) + .2, player.z - 20, time); look.set(ahead.x, ahead.y, ahead.z);
+        camera.up.lerp(cameraUp.set(frame.up.x, frame.up.y, frame.up.z), initialized ? 1 - Math.exp(-dt * 5) : 1).normalize();
+        const fov = (portrait ? 76 : 63) + surge * 11;
+        camera.fov += (fov - camera.fov) * (initialized ? 1 - Math.exp(-dt * 4) : 1); camera.updateProjectionMatrix(); initialized = true;
+      }
+      const lighting = atmosphere.update(camera, point);
+      camera.lookAt(look); camera.updateMatrixWorld();
+      current.update({ distance, time, dt, night: lighting.night, gold: lighting.gold, camera, point, boost: surge, jumped: frames === 0 });
+      sight.visible = brutal && !hangar;
+      if (sight.visible) { const aim = worldPosition(player.x, player.y ?? 0, player.z - 35, time); sight.position.set(aim.x, aim.y, aim.z); sight.quaternion.copy(camera.quaternion); }
+      renderer.shadowMap.needsUpdate = frames++ % quality.shadowEvery === 0;
+      draw();
+    },
+    dispose() { observer.disconnect(); clearWorld(); disposeObject(scene); sun.shadow.dispose(); bloom?.dispose(); output?.dispose(); antialias?.dispose(); composer?.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); }
+  };
 }

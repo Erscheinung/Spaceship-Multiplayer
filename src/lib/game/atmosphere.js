@@ -77,13 +77,19 @@ export function createAtmosphere(scene, hemisphere, sun, bloom, clock = () => ne
         #include <colorspace_fragment>
       }`
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(390,32,16),skyMaterial);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(640,32,16),skyMaterial);
   sky.frustumCulled=false; sky.renderOrder=-100; scene.add(sky);
-  const dayZenith=new THREE.Color(0x529da9), nightZenith=new THREE.Color(0x0b1537);
-  const dayHorizon=new THREE.Color(0xc2ddd3), nightHorizon=new THREE.Color(0x3b4269), sunset=new THREE.Color(0xf0ae78);
-  const warmSun=new THREE.Color(0xffb572), noonSun=new THREE.Color(0xf0f3e5), moonSun=new THREE.Color(0x9db9ed);
-  const lightDirection=new THREE.Vector3(), warmGround=new THREE.Color(0x686879), dayGround=new THREE.Color(0x8b9f96);
-  let lastSecond=-1, lighting, lightingPreset='auto';
+  // Defaults; every world supplies its own painted sky through setPalette.
+  let lastSecond=-1;
+  const colors=Object.fromEntries(Object.entries({dayZenith:0x1f6fd0,dayHorizon:0xbfe6f7,nightZenith:0x0b1240,nightHorizon:0x4a3580,sunset:0xffb08a,sunsetZenith:0x6b62c4,
+    noonSun:0xfff0cf,warmSun:0xffb572,moonSun:0x93a4ff,dayHemi:0xb9d8ff,nightHemi:0x6a70cc,dayGround:0xffcdb8,nightGround:0x8a4688}).map(([k,v])=>[k,new THREE.Color(v)]));
+  const levels={sunDay:2.9,sunNight:.85,hemiDay:1.75,hemiNight:1.05,fogNear:90,fogFar:380,fogFarNight:330};
+  const lightDirection=new THREE.Vector3();
+  function setPalette(palette={}) {
+    for(const [key,value] of Object.entries(palette)) if(colors[key]) colors[key].set(value); else if(key in levels) levels[key]=value;
+    lastSecond=-1;
+  }
+  let lighting, lightingPreset='auto';
   function setLightingPreset(preset) {
     const next = normalizeLightingPreset(preset);
     if (next !== lightingPreset) { lightingPreset = next; lastSecond = -1; }
@@ -96,14 +102,14 @@ export function createAtmosphere(scene, hemisphere, sun, bloom, clock = () => ne
       const {day,night,gold,direction}=lighting;
       surfaceLight.night.value=night; uniforms.night.value=night; uniforms.gold.value=gold;
       uniforms.sunDirection.value.set(...direction).normalize();
-      uniforms.zenith.value.copy(nightZenith).lerp(dayZenith,day);
-      uniforms.horizon.value.copy(nightHorizon).lerp(dayHorizon,day).lerp(sunset,gold*.8);
-      scene.fog.color.copy(uniforms.horizon.value); scene.fog.near=65; scene.fog.far=night> .8?230:300;
-      hemisphere.color.setHex(0xa1b9ef).lerp(new THREE.Color(0xfff4e0),day);
-      hemisphere.groundColor.copy(warmGround).lerp(dayGround,day);
-      hemisphere.intensity=.85+day*.9;
-      sun.color.copy(moonSun).lerp(noonSun,day).lerp(warmSun,gold*.9);
-      sun.intensity=(.55+day*1.6)*(.12+.88*smooth(.02,.3,Math.abs(lighting.elevation)));
+      uniforms.zenith.value.copy(colors.nightZenith).lerp(colors.dayZenith,day).lerp(colors.sunsetZenith,gold*.75);
+      uniforms.horizon.value.copy(colors.nightHorizon).lerp(colors.dayHorizon,day).lerp(colors.sunset,gold*.85);
+      scene.fog.color.copy(uniforms.horizon.value); scene.fog.near=levels.fogNear; scene.fog.far=levels.fogFarNight+(levels.fogFar-levels.fogFarNight)*day;
+      hemisphere.color.copy(colors.nightHemi).lerp(colors.dayHemi,day);
+      hemisphere.groundColor.copy(colors.nightGround).lerp(colors.dayGround,day);
+      hemisphere.intensity=levels.hemiNight+(levels.hemiDay-levels.hemiNight)*day;
+      sun.color.copy(colors.moonSun).lerp(colors.noonSun,day).lerp(colors.warmSun,gold*.9);
+      sun.intensity=(levels.sunNight+day*(levels.sunDay-levels.sunNight))*(.3+.7*smooth(.02,.3,Math.abs(lighting.elevation)));
       bloom.strength=.18+night*.14;
     }
     sky.position.copy(camera.position);
@@ -111,9 +117,9 @@ export function createAtmosphere(scene, hemisphere, sun, bloom, clock = () => ne
     // Crossfade the sun/moon azimuth near blue hour instead of flipping shadows.
     const polarity=2*lighting.day-1;
     lightDirection.x*=polarity;lightDirection.z*=polarity;
-    lightDirection.y=Math.max(.18,Math.abs(lightDirection.y));lightDirection.normalize();
-    sun.position.copy(point).addScaledVector(lightDirection,70);sun.target.position.copy(point);
+    lightDirection.y=Math.max(.42,Math.abs(lightDirection.y));lightDirection.normalize();
+    sun.position.copy(point).addScaledVector(lightDirection,90);sun.target.position.copy(point);
     return lighting;
   }
-  return { update, sky, setSkyPreset: setLightingPreset, setLightingPreset, getLightingPreset: () => lightingPreset };
+  return { update, sky, setPalette, get lighting() { return lighting; }, setSkyPreset: setLightingPreset, setLightingPreset, getLightingPreset: () => lightingPreset };
 }

@@ -1,8 +1,9 @@
 import { flightSettings, SHIP_COLORS } from '../game/settings.js';
+import { SHIPS } from '../game/ships.js';
 import Peer from 'peerjs';
 import { env } from '$env/dynamic/public';
 
-const PROTOCOL = 'neon-wing-city-v8';
+const PROTOCOL = 'neon-wing-city-v9';
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const STREAM_TYPES = new Set(['input', 'snapshot']);
 const STREAM_BUFFER_LIMIT = 16 * 1024;
@@ -130,7 +131,10 @@ export class PeerSession {
         else this.connectionFailed(this.connection);
       }
       this.guestPeerId = c.peer;
-      if (!this.started) this.settings.colors[1] = Object.hasOwn(SHIP_COLORS,c.metadata?.color) ? c.metadata.color : 'coral';
+      if (!this.started) {
+        this.settings.colors[1] = Object.hasOwn(SHIP_COLORS,c.metadata?.color) ? c.metadata.color : 'coral';
+        this.settings.ships[1] = Object.hasOwn(SHIPS,c.metadata?.ship) ? c.metadata.ship : 'kestrel';
+      }
       this.attach(c);
   }
   async create() {
@@ -164,7 +168,7 @@ export class PeerSession {
     const attempt = this.recovering ? ++this.recoveryAttempt : ++this.attempt;
     if (attempt >= (this.recovering ? 2 : 3) && this.hasRelay) this.peer.options.config.iceTransportPolicy = 'relay';
     this.events.status?.(attempt === 3 && this.hasRelay ? 'Trying a dedicated relay route…' : `${this.recovering ? 'Restoring route' : 'Connecting'} · attempt ${attempt}/3${this.hasRelay ? '' : ' · relay unavailable; direct connection only'}…`);
-    this.attach(this.peer.connect(this.code, { reliable:false, serialization:'binary', metadata:{game:PROTOCOL,color:this.settings.colors[0]} }));
+    this.attach(this.peer.connect(this.code, { reliable:false, serialization:'binary', metadata:{game:PROTOCOL,color:this.settings.colors[0],ship:this.settings.ships[0]} }));
 
   }
   connectionFailed(connection) {
@@ -365,7 +369,7 @@ export class PeerSession {
       }
       if (d.type === 'input' && validInput(d.input)) this.events.input?.(d.input);
       if (d.type === 'pause-request' && typeof d.paused === 'boolean') { this.pauseFlags[1] = d.paused; this.publishPause(); }
-      if (d.type === 'replay-request' && this.started && Number.isSafeInteger(d.requestId) && d.requestId > this.lastReplayRequestId) { this.lastReplayRequestId = d.requestId; this.events.replayRequest?.(); }
+      if (d.type === 'replay-request' && this.started && Number.isSafeInteger(d.requestId) && d.requestId > this.lastReplayRequestId) { this.lastReplayRequestId = d.requestId; this.events.replayRequest?.(Object.hasOwn(SHIPS, d.ship) ? d.ship : null); }
     } else {
       if (d.type === 'start') {
         clearTimeout(this.joinTimeout); clearTimeout(this.connectTimeout); clearInterval(this.readyTimer);
@@ -403,7 +407,7 @@ export class PeerSession {
     announce();
     this.events.replay?.(this.settings);
   }
-  requestReplay() {
+  requestReplay(ship) {
     if (this.closed) return;
     if (this.host) this.replay();
     else {
@@ -411,7 +415,7 @@ export class PeerSession {
       const requestId = ++this.replayRequestId; let attempts = 0;
       const announce = () => {
         if (this.closed || attempts++ >= 4) return;
-        this.send({ type: 'replay-request', requestId });
+        this.send({ type: 'replay-request', requestId, ship });
         this.replayRequestTimer = setTimeout(announce, 350);
       };
       announce();
