@@ -118,3 +118,19 @@ test('an empty mailbag postpones the post stop until there is something to deliv
   delivery.rack[0].letters = 1; sim.tick();
   assert.ok(delivery.destination); assert.equal(delivery.stopDue, false);
 });
+
+test('a missed post stop comes round again, for the same shop, while mail is aboard', () => {
+  const sim = new Simulation({ solo: true, settings: { mode: 'delivery' }, random: () => .5 }), { delivery } = sim.state;
+  delivery.encounterSerial = 3; delivery.nextEncounter = 0; let first = null, again = null;
+  for (let i = 0; i < 60 * 60 && !again; i++) {
+    sim.setInput(0, { x: 0, z: 0, cruise: true, lift: true }); delivery.rack[0].letters = 2; sim.state.players[0].y = 27.5; sim.tick();
+    const stop = delivery.destination; if (stop && !first) first = { at: stop.spawnedAt, shop: stop.shop };
+    if (first && stop && stop.spawnedAt > first.at) again = stop;
+  }
+  assert.ok(again, 'no second chance'); assert.equal(again.shop, first.shop); assert.equal(delivery.deliveries, 0);
+});
+test('co-op clears targets it has flown past', () => {
+  const sim = new Simulation({ solo: false, settings: { mode: 'delivery' }, random: () => .5 });
+  for (let i = 0; i < 60 * 40; i++) { for (const id of [0, 1]) sim.setInput(id, { x: 0, z: 0, cruise: true }); sim.state.players.forEach(p => { p.hp = 5; p.cooldown = 9; }); sim.tick();
+    const lead = Math.min(...sim.state.players.map(p => p.z)); assert.ok(sim.state.delivery.targets.every(t => t.completedAt !== null || t.z < lead + 46)); }
+});

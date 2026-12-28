@@ -142,6 +142,8 @@ export class Engine {
     this.attractTime = 0; this.hangar.entry = 1; this.preview(settings); this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
   }
   receiveInput(input) { this.sim?.setInput(1, input); this.remoteInputTime = performance.now(); }
+  // A wingmate who reconnects after the run ended still needs its ending.
+  resendResult() { if (this.mode === 'host' && this.state?.over) { const { obstacles, ...snapshot } = this.sim.snapshot(); this.network?.send({ type: 'snapshot', state: snapshot }); } }
   receiveSnapshot(state) {
     if (this.mode !== 'client' || !Array.isArray(state.players) || !state.players[this.localId] || !Array.isArray(state.rocks) || !Array.isArray(state.bullets) || !Array.isArray(state.pickups) || !Array.isArray(state.effects)) return;
     if (this.state?.settings?.colors?.join() !== state.settings?.colors?.join() || this.state?.settings?.ships?.join() !== state.settings?.ships?.join()) this.applyFleet(state.settings);
@@ -193,7 +195,7 @@ export class Engine {
     if (this.paused || this.destroyed) return;
     if (this.pacer && !this.pacer.due(now)) { this.raf = requestAnimationFrame(this.frame); return; }
     const elapsed = now - this.last, dt = Math.min(elapsed / 1000, 0.1); this.last = now;
-    this.world.governor.sample(elapsed);
+    this.world.governor.sample(elapsed, this.pacer?.target);
     if (this.mode === 'host') {
       this.accumulator += dt; this.sim.setInput(0, this.input());
       const inputGrace = Math.min(1000, Math.max(300, (this.network?.rtt ?? 100) * 2));
@@ -339,10 +341,12 @@ export class Engine {
       if (!slot) { slot = { view: this.world.acquireObstacle(b.type), obstacle: b.type }; this.objects.set(key, slot); }
       place(slot.view, b.x, b.kind === 'gate' ? b.y : 0, b.z + FLIGHT_SPEED * age);
     }
+    // A lamp already dodged shrinks away before it can fill the lens.
+    const eye = this.world.camera.position, lens = o => Math.min(1, Math.max(.001, (o.position.distanceTo(eye) - 3.5) / 6));
     sync(this.state?.rocks ?? [], 'r', () => 'orb', r => makeRock(r.seed), r => r.speed, (o, r, slot) => {
       if (r.hp < slot.hp) slot.hitUntil = time + .16; slot.hp = r.hp;
       const hit = Math.max(0, (slot.hitUntil - time) / .16);
-      o.children[0].material.uniforms.hot.value = hit; o.scale.setScalar(r.r * (1 + hit * .12)); o.rotateX(time*r.spin); o.rotateY(time*.3); });
+      o.children[0].material.uniforms.hot.value = hit; o.scale.setScalar(r.r * (1 + hit * .12) * lens(o)); o.rotateX(time*r.spin); o.rotateY(time*.3); });
     sync(this.state?.pickups ?? [], 'p', p => p.type, p => makePickup(p.type), () => 1.8, o => { o.rotateY(Math.sin(time * 2.2) * .6); o.rotateZ(Math.sin(time * 1.7) * .12); o.position.y += Math.sin(time * 4) * .1; });
     sync(this.state?.effects ?? [], 'e', () => 'burst', e => makeImpactBurst(COLORS[e.color]), () => 0, (o, e) => { o.material.color.set(COLORS[e.color] ?? 0xffc96b).multiplyScalar(3); o.scale.setScalar((0.45 - e.life) * 7 + 0.4); o.material.opacity = e.life / 0.45; o.rotateY(time*2); });
     this.projectiles.begin();

@@ -40,8 +40,8 @@
   <div class="hangar-stage" role="group" aria-label={`${spec.name}. Swipe or use the arrow keys to change ship`} tabindex="0" onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => { origin = null; drag = 0; }}>
     {#if compact}{#key ship}<img src={`ships/${ship}.webp`} alt="" draggable="false" style:transform={`translateX(${drag * .4}px)`} />{/key}{/if}
   </div>
-  <button class="hangar-arrow previous" type="button" aria-label="Previous ship" onclick={() => choose(-1)} {disabled}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg><span>{SHIPS[near(-1)].name}</span></button>
-  <button class="hangar-arrow next" type="button" aria-label="Next ship" onclick={() => choose(1)} {disabled}><span>{SHIPS[near(1)].name}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+  <button class="hangar-arrow previous" type="button" aria-label={`Previous ship: ${SHIPS[near(-1)].name}`} onclick={() => choose(-1)} {disabled}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg><span>{SHIPS[near(-1)].name}</span></button>
+  <button class="hangar-arrow next" type="button" aria-label={`Next ship: ${SHIPS[near(1)].name}`} onclick={() => choose(1)} {disabled}><span>{SHIPS[near(1)].name}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
   <div class="hangar-card" aria-live="polite">
     {#key ship}<h2>{spec.name}</h2>{/key}
     <p class="hangar-ability">{#if compact}<b>{spec.ability}.</b>{:else}<button type="button" onclick={onability} {disabled} title="Show me">{spec.ability}</button>{/if} {spec.hint}</p>

@@ -6,7 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { disposeObject } from './procedural.js';
-import { worldPosition, courseFrame, FLIGHT_SPEED, OBSTACLE_TYPES } from './course.js';
+import { worldPosition, courseFrame, cityObstacles, FLIGHT_SPEED, OBSTACLE_TYPES } from './course.js';
 import { createAtmosphere } from './atmosphere.js';
 import { detectQuality, createResolutionGovernor } from './quality.js';
 import { WORLD_MODULES } from './worlds/index.js';
@@ -88,6 +88,24 @@ export function createScene(container, { clock, quality = detectQuality(), world
     const ahead = Math.cos(angle) * radius, aside = Math.sin(angle) * radius;
     for (const k of ['x', 'y', 'z']) desired[k] = point[k] - frame.forward[k] * ahead + frame.right[k] * aside + frame.up[k] * height;
   }
+  // The lens trails the ship, so a landmark the pilot has just rounded would
+  // swallow it. Slide it out through the side (or under the span) it is on.
+  const lensAt = new THREE.Vector3(), LENS = 1.5;
+  function clearLens(time, player, back) {
+    const z = player.z + back, frame = courseFrame(time * FLIGHT_SPEED - z), origin = worldPosition(0, 0, z, time);
+    lensAt.copy(camera.position).sub(sway.set(origin.x, origin.y, origin.z));
+    const dot = axis => lensAt.x * axis.x + lensAt.y * axis.y + lensAt.z * axis.z, push = (axis, by) => camera.position.addScaledVector(sway.set(axis.x, axis.y, axis.z), by);
+    const x = dot(frame.right), y = dot(frame.up);
+    for (const o of cityObstacles(time, [{ z: player.z }], currentId)) {
+      // Start easing over a few metres before the landmark draws level.
+      const near = 1 - Math.min(1, Math.max(0, Math.abs(o.z - z) - o.depth / 2 - LENS) / 7); if (near <= 0) continue;
+      const ease = near * near * (3 - 2 * near), gate = o.kind === 'gate', reach = o.width / 2 + LENS, off = x - o.x;
+      const low = gate ? o.y - o.height / 2 - LENS * .7 : -Infinity, high = (gate ? o.y + o.height / 2 : o.height - 4) + LENS;
+      if (y <= low || y >= high || Math.abs(off) >= reach) continue;
+      if (gate) push(frame.up, ((player.y ?? 0) < o.y ? low - y : high - y) * ease);
+      else push(frame.right, (Math.sign(off || player.x - o.x || 1) * reach - off) * ease);
+    }
+  }
   setWorld(world);
   return {
     scene, renderer, camera, quality, setWorld, warm, acquireObstacle, releaseObstacle, governor,
@@ -121,6 +139,7 @@ export function createScene(container, { clock, quality = detectQuality(), world
         if (initialized) camera.position.addScaledVector(sway.set(frame.forward.x, frame.forward.y, frame.forward.z), (point.x - chased.x) * frame.forward.x + (point.y - chased.y) * frame.forward.y + (point.z - chased.z) * frame.forward.z);
         chased.set(point.x, point.y, point.z);
         camera.position.lerp(desired, initialized ? 1 - Math.exp(-dt * 10) : 1);
+        clearLens(time, player, back);
         const ahead = worldPosition(player.x * (portrait ? .985 : .95), (player.y ?? 0) + .2, player.z - 20, time); look.set(ahead.x, ahead.y, ahead.z);
         camera.up.lerp(cameraUp.set(frame.up.x, frame.up.y, frame.up.z), initialized ? 1 - Math.exp(-dt * 5) : 1).normalize();
         const fov = (portrait ? 76 : 63) + surge * 8;

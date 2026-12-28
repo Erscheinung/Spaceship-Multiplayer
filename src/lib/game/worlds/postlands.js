@@ -41,7 +41,12 @@ function glaze(map,emissiveMap,gold,detail){
         if(rangeSq>64009. || altitude < -21.){
 
           float screen=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.005837))));
-          if(screen<max(smoothstep(64009.,114244.,rangeSq), smoothstep(21.,43.,-altitude))) discard;
+          float away=max(smoothstep(64009.,114244.,rangeSq), smoothstep(21.,43.,-altitude));
+          // Sink into the haze first; only a pale ghost is left to dissolve.
+          #ifdef USE_FOG
+            gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,vec3(dot(fogColor,vec3(.34)))*1.12+.05*(1.-cityNight),.6),smoothstep(0.,.62,away)*.55);
+          #endif
+          if(screen<smoothstep(.5,1.,away)) discard;
         }`)
       .replace('#include <opaque_fragment>',`
         if(vMapUv.x>.875 && vMapUv.y>.375 && vMapUv.y<.5) outgoingLight*=vColor;

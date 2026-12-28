@@ -3,6 +3,7 @@
   import { SHIP_COLORS, DIFFICULTIES, WORLDS, flightSettings } from '$lib/game/settings.js';
   import { SHIPS } from '$lib/game/ships.js';
   import Hangar from '$lib/ui/Hangar.svelte';
+  import { base } from '$app/paths';
   import Choice from '$lib/ui/Choice.svelte';
   import Mark from '$lib/ui/Mark.svelte';
   import { LIGHTING_PRESET_OPTIONS, LIGHTING_PRESET_STORAGE_KEY, normalizeLightingPreset } from '$lib/game/atmosphere.js';
@@ -189,7 +190,7 @@
       recovery: value => {
         recovering = value;
         const stopped = value || flags.some(Boolean) || Boolean(hud?.over) || Boolean(error);
-        engine.setPaused(stopped);
+        engine.setPaused(stopped); if (!value && host) engine.resendResult();
         if (stopped) { releaseFlightControls(); music?.pause(); deliveryAudio?.stop(); }
         else tryPlayMusic();
       },
@@ -292,7 +293,8 @@
   }
 </script>
 
-<svelte:window onresize={frameShip} onkeydown={e => {
+<svelte:window onresize={frameShip} onpointerdown={e => { if (optionsOpen && !e.target?.closest?.('.options')) optionsOpen = false; }} onkeydown={e => {
+  if (optionsOpen && e.code === 'Escape') { optionsOpen = false; document.querySelector('.options summary')?.focus(); return; }
   if (screen !== 'menu' || optionsOpen || e.repeat || e.target?.closest?.('input, textarea, select, button, a, summary, [contenteditable], .hangar-stage')) return;
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); void practice(); }
   else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { e.preventDefault(); document.querySelector(e.code === 'ArrowRight' ? '.hangar-arrow.next' : '.hangar-arrow.previous')?.click(); }
@@ -306,7 +308,7 @@
 <div class:in-game={playing} class="shell">
   {#if !playing}
     <header>
-      <a href="/" class="brand" aria-label="Neon Wing home"><Mark />Neon Wing</a>
+      <a href="{base}/" class="brand" aria-label="Neon Wing home"><Mark />Neon Wing</a>
       <div class="corner">
       <button class="icon music-toggle" class:muted={musicMuted} type="button" aria-pressed={musicMuted} aria-label={musicMuted ? 'Unmute music' : 'Mute music'} onclick={toggleMusic}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" />{#if musicMuted}<path d="M17 10l4 4M21 10l-4 4" />{:else}<path d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11" />{/if}</svg></button>
       {#if screen === 'menu'}
@@ -356,7 +358,7 @@
       </section>
     </main>
   {:else}
-    <section class="flight-dashboard" aria-label="Flight status">
+    <section class="flight-dashboard" class:behind={paused || hud?.over || error} aria-label="Flight status">
       <div class="hud">
         <div class="pilot-card" class:damage-flash={damageFlash}>
           <div class="health" role="img" aria-label={solo ? 'Unlimited hull' : `Hull integrity: ${pilot?.hp ?? 5} of 5`}>{#if solo}<span class="unlimited" aria-hidden="true">♥ ∞</span>{:else}{#each Array(5) as _, i}<span class:empty={i >= (pilot?.hp ?? 5)} aria-hidden="true">♥</span>{/each}{/if}</div>
@@ -386,13 +388,15 @@
         <button class="music-toggle pause-music-toggle" class:muted={musicMuted} type="button" aria-pressed={musicMuted} aria-label={musicMuted ? 'Unmute music' : 'Mute music'} onclick={toggleMusic}>{musicMuted ? 'Music off' : 'Music on'}</button>
         {#if musicBlocked && !musicMuted}<p class="music-note" role="status">Music playback was blocked. Resume to try again.</p>{/if}
 {#if !hud?.over && solo && !error}<Hangar compact worlds={false} {ship} {world} color={shipColor} onchange={changeHangar} />{/if}
-        {#if !hud?.over}<div class="control-settings"><Choice id="pause-steering" label="Steering" value={controlMode} onchange={changeControls} options={[{ value: 'drag', label: 'Drag pad' }, { value: 'tilt', label: 'Tilt phone' }]} />{#if controlMode==='tilt'}<button type="button" class="tilt-enable" disabled={tiltBusy} onclick={tiltEnabled ? ()=>tilt.calibrate() : enableTilt}>{tiltBusy ? 'Allow motion access…' : tiltEnabled ? 'Calibrate tilt' : 'Enable tilt'}</button>{/if}{#if controlMode==='drag'}<p class="setup-note">Pull beyond the pad’s outer ring to boost.</p>{/if}<label for="pause-sensitivity">Steering sensitivity</label><input id="pause-sensitivity" type="range" min="0.5" max="1.8" step="0.1" bind:value={sensitivity} style:--fill={(sensitivity - .5) / 1.3} />{#if controlMessage}<p class="setup-note" role="status">{controlMessage}</p>{/if}</div>
+        {#if !hud?.over}<div class="control-settings"><Choice id="pause-steering" label="Steering" value={controlMode} onchange={changeControls} options={[{ value: 'drag', label: 'Drag pad' }, { value: 'tilt', label: 'Tilt phone' }]} />{#if controlMode==='tilt'}<button type="button" class="tilt-enable" disabled={tiltBusy} onclick={tiltEnabled ? ()=>tilt.calibrate() : enableTilt}>{tiltBusy ? 'Allow motion access…' : tiltEnabled ? 'Calibrate tilt' : 'Enable tilt'}</button>{/if}{#if controlMode==='drag'}<p class="setup-note">Touch anywhere at the lower left. Push past the ring to boost.</p>{/if}<label for="pause-sensitivity">Steering sensitivity</label><input id="pause-sensitivity" type="range" min="0.5" max="1.8" step="0.1" bind:value={sensitivity} style:--fill={(sensitivity - .5) / 1.3} />{#if controlMessage}<p class="setup-note" role="status">{controlMessage}</p>{/if}</div>
         <div class="control-settings"><Choice id="pause-lighting-preset" label="Time of day" value={lightingPreset} onchange={setLightingPreset} options={skies} />{#if lightingPreset === 'auto'}<p class="setup-note">Auto follows your device’s local time.</p>{/if}</div>
-        {/if}{#if postcardBook.length}<div class="postcard-book" aria-label="Collected postcards">{#each postcardBook as card}<figure><div aria-hidden="true">{card === 'Nightjar Radio' ? '☾ )))' : card === 'Comet Coffee' ? '☄ ☕' : '✿ ☾'}</div><figcaption>{card}</figcaption></figure>{/each}</div>{/if}<div class="end-stats"><div><small>{delivery ? 'Route time' : 'Survived'}</small><strong>{time(hud?.time)}</strong></div><div><small>Score</small><strong>{hud?.score ?? 0}</strong></div></div>
-        {#if !hud?.over && !error}<button class="primary full" onclick={() => togglePause()} disabled={recovering || graphicsLost || !flags[me]}>{recovering ? 'Restoring link…' : graphicsLost ? 'One moment…' : flags[me] ? 'Resume flight' : 'Waiting for wingmate'}</button>{/if}
+        {/if}{#if postcardBook.length}<div class="postcard-book" aria-label="Collected postcards">{#each postcardBook as card}<figure class={card.split(' ')[0].toLowerCase()}><div aria-hidden="true"><svg viewBox="0 0 40 26" aria-hidden="true">{#if card === 'Nightjar Radio'}<path d="M20 24V11M15 24l5-13 5 13M13 9a8 8 0 010-7M27 9a8 8 0 000-7M9 12a13 13 0 010-12M31 12a13 13 0 000-12" />{:else if card === 'Comet Coffee'}<path d="M11 12h15v5a6 6 0 01-6 6h-3a6 6 0 01-6-6zM26 14h3a3 3 0 010 6h-3M15 8c-2-3 2-3 0-6M21 8c-2-3 2-3 0-6" />{:else}<path d="M20 24V12M20 18c-6 1-9-2-9-6 6-1 9 2 9 6zM20 15c5 1 8-2 8-6-5-1-8 2-8 6zM33 3a5 5 0 104 7 6 6 0 01-4-7z" />{/if}</svg></div><figcaption>{card}</figcaption></figure>{/each}</div>{/if}<div class="end-stats"><div><small>{delivery ? 'Route time' : 'Survived'}</small><strong>{time(hud?.time)}</strong></div><div><small>Score</small><strong>{hud?.score ?? 0}</strong></div></div>
         {#if hud?.over && !error}<Hangar compact {ship} {world} color={shipColor} worldLocked={!host} disabled={replayPending} onchange={changeHangar} />{/if}
+        <div class="pause-actions">
+        {#if !hud?.over && !error}<button class="primary full" onclick={() => togglePause()} disabled={recovering || graphicsLost || !flags[me]}>{recovering ? 'Restoring link…' : graphicsLost ? 'One moment…' : flags[me] ? 'Resume flight' : 'Waiting for wingmate'}</button>{/if}
         {#if hud?.over}<button class="primary full" onclick={playAgain} disabled={replayPending || (!solo && !network?.connection?.open)}>{replayPending ? 'Waiting for wingmate…' : 'Play again'}</button>{/if}
         <button class="secondary full" onclick={menu}>Return to hangar</button>
+        </div>
       </div></div>
     {/if}
   {/if}

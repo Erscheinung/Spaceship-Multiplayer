@@ -236,7 +236,7 @@ export class Simulation {
       }
     }
     const allPilotsLost = s.players.every(p => !p.active || p.hp <= 0);
-    s.over = s.delivery ? finishDelivery(s.delivery, { time: s.time, allPilotsLost }) : allPilotsLost;
+    s.over = s.delivery ? finishDelivery(s.delivery, { time: s.time, players: s.players, allPilotsLost }) : allPilotsLost;
   }
   // The HUD never reads entities; cloning hundreds of them ten times a second
   // only made garbage.

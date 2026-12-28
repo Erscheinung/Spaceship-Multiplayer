@@ -16,7 +16,7 @@ function ring(k,x,y,z,r,h,end,t,c=ivory,n=8,depth=1) {
 }
 // Staggered, chamfered stone keels. Stepped faces retain the scale of
 // the ashlar, even on the long roots below a ridge.
-function keel(k,x,z,y,r,length,lean,far){
+export function keel(k,x,z,y,r,length,lean,far){
   const n=far?5:7;
   const slice=(j,t,w)=>{
     const a=j*2*Math.PI/n+.31;

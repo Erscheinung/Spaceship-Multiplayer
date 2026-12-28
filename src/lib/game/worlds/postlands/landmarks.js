@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Masonry } from './masonry.js';
-import { card, ring, transform, roof, pilaster } from './islands.js';
+import { card, ring, transform, roof, pilaster, keel } from './islands.js';
 
 const stone=[3,1],plaster=[2,1],walnut=[2,2],iron=[7,6],gold=[6,6],red=[3,2],
   glow=[7,4],flowers=[6,2,2,2],canvas=[7,5],wisteria=[4,2,2,2],rail=[6,5],cream=[1,1,1],
@@ -29,13 +29,12 @@ function pier(k,w,d){
   const r=w*.51;
   k.box(0,-.32,0,w+.16,.65,d+.2,stone);
   k.box(0,-.72,0,w-.09,.21,d-.07,walnut);
-  ring(k,0,-.8,0,r,3.4,r*.67,stone,cream,8,d/w);
-  ring(k,0,-4.2,0,r*.67,.55,r*.7,plaster,cream,8,d/w);
-  for(let i=0;i<6;i++){
-    const a=4.75+i*7;
-    ring(k,0,-a,0,r*(.66-i*.06),7,r*(.6-i*.06),stone,cool);
-    if(i===0||i===2)ring(k,0,-a,0,r*(.71-i*.06),.45,r*(.7-i*.06),stone);
-  }
+  // Each landmark hangs on its own rock, like the neighbourhoods around it.
+  ring(k,0,-.8,0,r*1.02,1.5,r*1.08,stone,cream,8,d/w);
+  keel(k,0,0,-2.1,r*1.12,19,w*.16,false);
+  keel(k,-w*.3,d*.22,-1.9,r*.52,10.5,-.7,true);
+  keel(k,w*.32,-d*.2,-1.9,r*.48,8,.6,true);
+  card(k,-w*.12,-3.6,d*.5+.16,w*.62,4.1,wisteria);
 }
 function house(k,cherry){
   const w=6.4,d=7.4,n=cherry?4:3,step=cherry?4.79:4.94;
@@ -183,10 +182,11 @@ function crossing(k,redBridge){
     k.box(x,-.25,0,1.32,3.38,2*z+.11,redBridge?red:stone);
     k.box(x,redBridge?1.44:1.23,0,1.68,.24,2*z+.29,gold);
     k.box(x,-1.67,0,1.63,.46,2*z+.29,stone);
-    for(let i=0;i<5;i++) k.box(x,-3.94-i*4.6,0,1.31,4.6,2*z,stone);
-    for(const y of [-6.24,-15.44]) k.box(x,y,0,1.63,.37,2*z+.29,plaster);
-    k.box(x,-23.5,0,1.75,.61,2*z+.38,stone);
-    ring(k,x,-24.5,0,.78,16,.08,stone,cool,6,z);
+    for(let i=0;i<2;i++) k.box(x,-3.94-i*4.6,0,1.31,4.6,2*z,stone);
+    k.box(x,-6.24,0,1.63,.37,2*z+.29,plaster);
+    k.box(x,-10.6,0,2.5,.7,2*z+1,stone);
+    keel(k,x,0,-10.8,2.5,14,-s*1.1,false);
+    keel(k,x+s*.9,.7,-10.8,1.25,6.5,s*.4,true);
     card(k,x,-6.3,z+.23,1.8,5.36,wisteria);
     lamp(k,x,.15,z+.08);
   }

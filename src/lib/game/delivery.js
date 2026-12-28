@@ -275,6 +275,8 @@ export function stopInView(z, time, world) {
   return cityObstacles(time, [{ z: z + STOP_APPROACH + 40 }], world).every(o => {
     const reach = (o.depth ?? 0) / 2;
     if (Math.abs(o.z - z) <= reach + 9) return false;
+    // Nor may a bridge just behind it cut across the ring.
+    if (o.kind === 'gate' && o.z < z && z - o.z < reach + 30) return false;
     const between = o.z + reach > z && o.z - reach < z + STOP_APPROACH;
     return !between || (o.kind !== 'gate' && Math.abs(o.x) - o.width / 2 > 3);
   });
@@ -290,7 +292,7 @@ function spawnDestination(delivery, players, time) {
   const ideal = courseProgress(pilot, time) + (FLIGHT_SPEED + 25) * 11;
   let routeDistance = ideal;
   // Look outwards from the ideal spot, earlier and later in turn.
-  for (let i = 0; i <= 70; i++) {
+  for (let i = 0; i <= 76; i++) {
     routeDistance = ideal + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 4;
     if (stopInView(routePosition(routeDistance, time), time, delivery.world)) break;
   }
@@ -431,6 +433,10 @@ export function advanceDelivery(delivery, { time, dt, players, callbacks = {} })
     const lead = leadPilot(players);
     delivery.targets = delivery.targets.filter(target => target.z < lead.z + 28);
     delivery.releases = delivery.releases.filter(release => release.z < lead.z + 28);
+    if (delivery.prompted && !delivery.targets.some(target => target.completedAt === null)) {
+      delivery.prompted = false;
+      if (delivery.event.includes(':')) delivery.event = mailAboard(delivery) ? 'Mail aboard. A post stop is on the way.' : 'Break amber lamps and grab gems.';
+    }
     if (time >= delivery.nextEncounter) spawnRoamingEncounter(delivery, players, time, callbacks.random ?? Math.random);
     // A post stop is only worth flying to with something to post.
     if (delivery.stopDue && !delivery.destination && mailAboard(delivery) > 0) {
@@ -439,7 +445,10 @@ export function advanceDelivery(delivery, { time, dt, players, callbacks = {} })
       delivery.destination.shop = ['nightjar-radio', 'comet-coffee', 'moss-moon'][delivery.district];
       delivery.restored = false; delivery.success = null;
     }
-    if (delivery.destination && time - delivery.destination.spawnedAt > 24) {
+    const missed = delivery.destination && delivery.destination.z > lead.z + 58;
+    if (missed || (delivery.destination && time - delivery.destination.spawnedAt > 24)) {
+      // Flew past with mail still aboard: the same shop opens again further on.
+      if (delivery.destination.deliveredAt === null) delivery.stopDue = true;
       delivery.destination = null; delivery.restored = false;
     }
   } else {
@@ -636,12 +645,13 @@ function finish(delivery, time, success, reason) {
   };
 }
 
-export function finishDelivery(delivery, { time, allPilotsLost = false }) {
+export function finishDelivery(delivery, { time, players = [], allPilotsLost = false }) {
+  const passed = (leadPilot(players)?.z ?? 0) + 45;
   delivery.targets = delivery.targets.filter(target => target.completedAt === null
-    ? target.z < 45
+    ? target.z < passed
     : time - target.completedAt <= (target.kind === 'crab' || target.kind === 'sorter' ? 2.5 : TARGET_LINGER));
   delivery.releases = delivery.releases.filter(release => release.collectedAt === null
-    ? release.life > 0 && release.z < 45
+    ? release.life > 0 && release.z < passed
     : time - release.collectedAt <= RELEASE_LINGER);
 
   if (delivery.endless) return allPilotsLost;
@@ -658,7 +668,7 @@ export function finishDelivery(delivery, { time, allPilotsLost = false }) {
     return false;
   }
   if (time >= DELIVERY_DEADLINE) {
-    finish(delivery, time, false, delivery.destination?.failedAt !== null ? 'no-mail' : 'deadline');
+    finish(delivery, time, false, delivery.destination?.failedAt != null ? 'no-mail' : 'deadline');
     return true;
   }
   return false;
@@ -693,9 +703,10 @@ function spawnRoamingEncounter(delivery, players, time, random) {
     target.encounter += `-event-${delivery.encounterSerial}`;
   }
   delivery.event = { moth: 'Static moth: line up with its glowing chest', parcel: 'Parcel train: hit the first seal', crab: 'Sign crab: climb to its cyan socket', sorter: 'Night sorter: open three glowing drawers' }[kind];
+  delivery.prompted = true;
   delivery.nextEncounter = time + 15 + random() * 5;
   if (delivery.encounterSerial % 4 === 0 && !delivery.destination) {
-    delivery.district = Math.floor(delivery.encounterSerial / 4 - 1) % 3;
+    delivery.district = delivery.deliveries % 3;
     delivery.stopDue = true;
   }
 }

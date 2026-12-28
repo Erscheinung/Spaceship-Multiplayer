@@ -298,6 +298,8 @@ export function landmark(piece, material, detail = 1) {
     case 'kiosk': kiosk(k, piece, d); break;
     default: wall(k, piece, 11, WARM);
   }
+  // A stone plinth sunk into the cobbles, so no corner floats on a crest.
+  if (piece.kind === 'tower') k.box(0, DECK_Y - .5, 0, piece.width + .24, 1.3, piece.depth + .24, tile(10), WARM);
   const group = new THREE.Group();
   const mesh = k.mesh(material, { shadow: true });
   mesh.name = `lantern-${piece.type}`;

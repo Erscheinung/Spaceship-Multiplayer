@@ -204,8 +204,8 @@ kbd{font:900 13px var(--body);padding:3px 8px;border-radius:7px;background:#ffff
 .ability-button kbd{display:none}
 .ability-button.ready{background:radial-gradient(120% 130% at 50% 0,#a92f74,#4a1f63 80%);color:#fff;box-shadow:0 0 0 2.5px #ffb3cc,0 0 20px #ff5c9399}
 .ability-button.active{background:radial-gradient(closest-side,#0f8fa8 84%,transparent 86%),conic-gradient(var(--cyan) calc(var(--charge)*1turn),#ffffff40 0);box-shadow:none}
-@media (min-width:900px) and (pointer:fine){
-  .touch-controls,.climb-button,.control-settings:has(#pause-steering){display:none}
+@media (min-width:600px) and (hover:hover) and (pointer:fine){
+  .touch-controls,.flight-actions .climb-button,.control-settings:has(#pause-steering){display:none}
   .ability-button{width:92px;height:92px;font-size:14px;gap:4px}
   .ability-button kbd{display:block;justify-self:center}
   .flight-dashboard{padding:20px 24px 0}
@@ -230,13 +230,18 @@ kbd{font:900 13px var(--body);padding:3px 8px;border-radius:7px;background:#ffff
 .pause-panel>h2{font:400 30px/1.1 var(--display)}
 .pause-panel>p{font-weight:500;line-height:1.45}
 .pause-panel .music-toggle{min-height:44px;padding:0 14px;border-radius:22px;background:#ffffff17;color:#fff;font-size:14px;justify-self:start}
+.pause-actions{position:sticky;bottom:-22px;z-index:3;display:grid;gap:10px;margin:0 -22px -22px;padding:14px 22px 22px;background:linear-gradient(transparent,#1d1b45 14px)}
+.flight-dashboard.behind{opacity:0}
 .music-note{font-size:14px;color:var(--accent)}
 .end-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .end-stats div{padding:4px 2px}
 .end-stats small{display:block;font-size:14px;color:#cfcaf2}
 .end-stats strong{font:400 24px/1.15 var(--display);font-variant-numeric:tabular-nums}
-.postcard-book{display:flex;gap:8px;flex-wrap:wrap}
-.postcard-book figure{color:var(--ink);padding:8px 10px;border-radius:10px;background:#fff;font-size:13px;rotate:-1.5deg}
+.postcard-book{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.postcard-book figure{color:#fff6e6;padding:8px 4px 7px;border-radius:8px;background:linear-gradient(160deg,#2c5c86,#33306e);border:2px solid #ffe9cf;font-size:13px;text-align:center;rotate:-1.5deg}
+.postcard-book figure.comet{background:linear-gradient(160deg,#c2527c,#51306e)}
+.postcard-book figure.moss{background:linear-gradient(160deg,#2f8576,#2b3a6b)}
+.postcard-book svg{width:40px;height:26px;stroke-width:1.8}
 .postcard-book figure:nth-child(even){rotate:1.2deg}
 .delivery-postcard{color:var(--ink);padding:12px;border-radius:14px;background:#fff}
 .postcard-art{position:relative;height:96px;border-radius:8px;background:linear-gradient(#35307a,#e9728d);color:#fff;display:flex;align-items:center;justify-content:space-around;font-size:20px}
@@ -245,4 +250,5 @@ kbd{font:900 13px var(--body);padding:3px 8px;border-radius:7px;background:#ffff
 .delivery-postcard figcaption{margin-top:8px;font-size:15px;line-height:1.4}
 .delivery-postcard figcaption small{display:block;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media (min-width:900px) and (max-width:1180px) and (pointer:fine){.keys{bottom:62px}}
+@media (max-width:1180px){.keys{bottom:62px}}
+@media (max-height:520px){.pause-actions{grid-template-columns:1fr 1fr}}
