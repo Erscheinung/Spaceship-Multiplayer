@@ -6,12 +6,17 @@ import { KitBuilder, seeded } from '../kit.js';
 // share exact edge texels at the joins.
 export function bank(material,near){
   const k=new KitBuilder({inset:.026});
-  const rings=near?[[1,178,22],[.5,172,-24],[.32,122,-40],[.16,70,-56],[0,0,-86]]:
-    [[1,405,165],[.5,420,-9],[.3,347,-69],[.14,210,-132],[0,0,-182]];
-  const sectors=4, steps=18;
+  const rings=near?[[1,180,24],[.51,166,-24],[.405,129,-39],[.3,100,-49],[.185,73,-57],[.089,43,-66],[0,0,-78]]:
+    [[1,405,195],[.5,420,-10],[.3,347,-69],[.14,210,-132],[0,0,-182]];
+  const sectors=near?6:4, steps=24;
   for(let j=0;j<sectors;j++) for(let i=0;i<steps;i++){
     const a=(j+i/steps)*2*Math.PI/sectors+(near?1.15:.57),b=a+2*Math.PI/(sectors*steps);
-    const pt=(angle,r)=>[Math.sin(angle)*r[1],r[2],Math.cos(angle)*r[1]];
+    const pt=(angle,r)=>{
+      const crest=Math.sin(angle*7+.4)*.44+Math.sin(angle*3)*.56;
+      const ripple=Math.sin(13*angle+5*r[0])*3.3+Math.sin(21*angle-3*r[0])*1.34;
+      const y=r[2]+(near?(crest*12+ripple)*Math.min(1,r[0]*5):crest*48*r[0]);
+      return [Math.sin(angle)*r[1],y,Math.cos(angle)*r[1]];
+    };
     const u=x=>j%2?1-x/steps:x/steps;
     for(let m=1;m<rings.length;m++){
       const low=rings[m],high=rings[m-1];

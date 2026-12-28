@@ -200,8 +200,14 @@ kbd{font:900 13px var(--body);padding:3px 8px;border-radius:7px;background:var(-
 }
 @media (max-height:420px){.delivery-status{position:absolute;top:calc(var(--safe-t) + 54px);width:230px}.touch-pad{width:112px;height:112px}.touch-label{bottom:122px}}
 @media (max-width:359px){.touch-pad{width:112px;height:112px}.ability-button{width:66px;height:66px;font-size:12px}.climb-button{width:70px;height:70px}.flight-actions{gap:8px}}
-@media (max-width:599px){.flight-instruments{bottom:calc(var(--safe-b) + 156px)}}
-@media (max-width:599px) and (max-height:520px){.flight-instruments{bottom:calc(var(--safe-b) + 140px)}}
+@media (max-width:599px){
+  .flight-instruments{left:auto;right:var(--safe-r);transform:none;bottom:calc(var(--safe-b) + 108px);gap:12px;padding:2px 10px;font-size:13px}
+  .flight-instruments b{font-size:16px}
+  .touch-label{width:140px}
+  .mail-count{font-size:14px;white-space:nowrap}
+  .delivery-status{padding:6px 10px;max-width:min(250px,74vw)}
+  .delivery-status p{font-size:13px}
+}
 
 /* Pause and results */
 .overlay{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:12px;background:#231f4780;overflow:auto}

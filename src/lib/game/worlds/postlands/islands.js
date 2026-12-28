@@ -14,22 +14,67 @@ function ring(k,x,y,z,r,h,end,t,c=ivory,n=8,depth=1) {
   const pt = (i,r,y) => [x+Math.sin(Math.PI*2*i/n)*r,y,z+Math.cos(Math.PI*2*i/n)*r*depth];
   for(let i=0;i<n;i++) k.quad(pt(i,end,y-h),pt(i+1,end,y-h),pt(i+1,r,y),pt(i,r,y),t,c);
 }
-function shelf(k,r,lean,far) {
-  const core=r*(.32+.045*(lean%3)), length=r*(.77+.24*(lean%4));
-  ring(k,0,.01,0,.01,.01,r,stone,ivory,10);
-  ring(k,0,0,0,r,.43,r,stucco,ivory,10);
-  ring(k,0,-.43,0,r,.39,r*.93,timber,shade,10);
-  ring(k,0,-.82,0,r*.93,2.9,r*.62,stone,[.63,.63,.76],10);
-  ring(k,0,-3.72,0,r*.62,3.2,core,stone,shade,10);
-  ring(k,0,-6.92,0,core,length*.58,core*.81,stone,[.65,.62,.67],10);
-  ring(k,0,-6.92-length*.58,0,core*.84,.72,core*.61,stucco,shade,10);
-  ring(k,0,-7.64-length*.58,0,core*.61,length*.66,.04,stone,[.42,.44,.6],10);
-  for(let i=0;i<(far?6:9);i++){
-    const a=i*2.4+lean, x=Math.sin(a)*r*.68,z=Math.cos(a)*r*.68;
-    const h=r*(.27+.13*((i+lean)%4)),b=r*(.16+.035*(i%3));
-    ring(k,x,-.55,z,b,h*.57,b*.71,stone,i%2?shade:[.78,.72,.76],5);
-    ring(k,x,-.55-h*.57,z,b*.71,h*.73,.035,stone,shade,5);
-    if(!far) ring(k,x,-.55,z,b*1.1,.49,b,stucco,ivory,5);
+// Staggered, chamfered stone keels. Stepped faces retain the scale of
+// the ashlar, even on the long roots below a ridge.
+function keel(k,x,z,y,r,length,lean,far){
+  const n=far?5:7;
+  const slice=(j,t,w)=>{
+    const a=j*2*Math.PI/n+.31;
+    return [x+lean*t+Math.sin(a)*r*w,y-length*t,z+Math.cos(a)*r*w*.89];
+  };
+  const stops=far?[[0,1],[.57,.69],[1,.025]]:[[0,1],[.17,.93],[.25,.71],[.6,.62],[.65,.45],[.84,.34],[1,.025]];
+  for(let i=1;i<stops.length;i++){
+    const a=stops[i-1],b=stops[i];
+    for(let j=0;j<n;j++){
+      const c=i===2||i===4?shade:j%3===1?[.69,.63,.69]:[.86,.81,.86];
+      k.quad(slice(j,...b),slice(j+1,...b),slice(j+1,...a),slice(j,...a),stone,c);
+    }
+  }
+}
+function gallery(k,w,small){
+  const count=small?5:9;
+  const point=(i,z,top)=>{
+    const u=i/count, a=Math.PI*u;
+    return [-Math.cos(a)*w/2,top?0:-5.9+Math.sin(a)*4.64,z];
+  };
+  for(let i=0;i<count;i++){
+    const a=point(i,0), b=point(i+1,0);
+    k.quad(a,b,point(i+1,0,true),point(i,0,true),stone);
+    k.quad(point(i,-1.08),point(i+1,-1.08),b,a,stone,shade);
+    if(!small)k.quad([a[0],a[1],.04],[b[0],b[1],.04],[b[0],b[1]+.43,.04],[a[0],a[1]+.43,.04],stucco);
+  }
+}
+function shelf(k,id,far,light){
+  const n=10,R=13.35;
+  ring(k,0,0,0,.001,.015,R,stone,ivory,n);
+  ring(k,0,-.015,0,R,.65,R,stucco,ivory,n);
+  ring(k,0,-.665,0,R,.36,12.64,timber,shade,n);
+  ring(k,0,-1,0,12.65,2.17,9.6,stone,shade,n);
+  ring(k,0,-3.17,0,9.6,4.75,5.42,stone,shade,n);
+  keel(k,0,0,-6,6.18,[18,27,22,26,32,19][id],id%2?2.48:-2.7,far);
+  if(!far){
+    keel(k,-4.6,2.9,-4,2.82,13+id,-1.06,light);
+    keel(k,4.4,3.35,-4,2.52,20-id,1.16,light);
+  }
+  for(let i=0;i<n;i++){
+    const angle=(i+.5)*2*Math.PI/n;
+    const length=7+((i*7+id*5)%14);
+    const detailed=!far && i>=6;
+    if(!far || i%2===0)
+      keel(k,Math.sin(angle)*8.61,Math.cos(angle)*8.61,-1.1,2.93,length,-Math.sin(angle)*2.9,!detailed||light);
+    if(far && i%3) continue;
+    k.at(transform(0,-.46,0,angle),()=>k.at(transform(0,0,12.58),()=>{
+      if(!far){
+        gallery(k,7.72,light);
+        keel(k,3.83,-.64,-.47,1.03,5.94+(i*3+id)%7,-.57,true);
+        if(!light)k.box(3.83,-4.98,-.57,1.59,.44,1.64,stucco);
+      }
+      if((i+id)%3!==0 || id===3){
+        const h=3.5+(i*5+id)%6+(id===3?4:0);
+        card(k,2.85,.55-h,.36,4.46,h,vine,i%2?ivory:[.72,1,.75]);
+        if(!far)card(k,2.64,.13,.43,3.64,1.76,box);
+      }
+    }));
   }
 }
 function roof(k,w,d,y,h,hip,far){
@@ -53,12 +98,20 @@ function balcony(k,w,y,flower){
   }
   if(flower) card(k,-w*.21,y+.05,1.12,w*.58,1.42,box);
 }
-function residence(k,w,d,n,s,far,feature,garden){
+export function pilaster(k,x,y,z,w,h){
+  const courses=Math.ceil(h/1.18);
+  for(let i=0;i<courses;i++){
+    const base=y+h*i/courses;
+    k.quad([x-w/2,base,z],[x+w/2,base,z],[x+w/2,base+h/courses,z],[x-w/2,base+h/courses,z],
+      stone,ivory,{rep:[.17,.02,.17+w*.83,.98]});
+  }
+}
+function residence(k,w,d,n,s,far,feature,garden,reverse=false){
   const y=n*3.62, paint=tint[s%6], cap=s%3===0;
   for(let f=0;f<4;f++){
     const span=f%2?d:w;
     k.at(new THREE.Matrix4().makeRotationY(f*Math.PI/2).multiply(transform(0,0,(f%2?w:d)/2)),()=>{
-      const columns=span>6.7?2:1;
+      const columns=span>6.7&&!far?2:1;
       for(let j=0;j<n;j++){
         const base=j*3.62, row=(s+(f%3)*2+(j===n-1&&n>2?1:0))%4;
         for(let a=0;a<columns;a++){
@@ -74,15 +127,16 @@ function residence(k,w,d,n,s,far,feature,garden){
         }
       }
       if(far || f===2) return;
+      if(n>2 && (s+f)%2) balcony(k,span*.65,y-3.52,true);
       if(f===0 || (s+f)%3===0) balcony(k,span*.86,3.68,!!(s%2));
       if((s+f)%4===1){
         k.quad([-span*.48,2.63,1.49],[span*.48,2.63,1.49],[span*.48,3.48,.01],[-span*.48,3.48,.01],[7,5]);
         card(k,0,2.35,1.48,.96*span,.29,[7,5]);
       }
       if(f===0 && feature===2){
-        const sign=s===12?1:s%2?0:1;
-        k.box(0,1.81,.17,2.23,2.23,.31,timber);
-        card(k,0,.73,.34,2.16,2.16,[sign,3]);
+        const sign=s%4;
+        k.box(0,1.81,.17,2.75,2.75,.31,timber);
+        card(k,0,.47,.34,2.68,2.68,sign===3?[7,7]:[sign,3]);
       }
       if(f===3 && feature!==1){
         const x=span*.39;
@@ -93,7 +147,7 @@ function residence(k,w,d,n,s,far,feature,garden){
         k.box(x,1.91,.63,.48,.09,.48,timber);
       }
       if((s+f)%4===0) card(k,-span*.23,-3.8,.09,span*.5,4.36,vine);
-      if(f===0 && n>2) card(k,.46*span,0,.03,.17,y,stone);
+      if(f===0 && n>2) pilaster(k,.46*span,0,.03,.23,y);
     });
   }
   k.box(0,.09,0,w+.38,.24,d+.39,stone);
@@ -107,7 +161,8 @@ function residence(k,w,d,n,s,far,feature,garden){
       if(face!==2) card(k,0,y-.73,(face%2?w:d)/2+.32,span*.79,1.72,vine);
     });
     tree(k,-.47,y+.26,.9,s===15?16:13,s===15,far);
-  } else roof(k,w,d,y,cap?1.9:1.25,cap,far);
+  } else if(reverse) k.at(transform(0,0,0,Math.PI/2),()=>roof(k,d,w,y,1.56,cap,far));
+  else roof(k,w,d,y,cap?1.9:1.25,cap,far);
   if(!far && s%2 && !garden){
     k.box(-w*.28,y+.85,d*.21,.71,2.12,.73,stone);
     k.box(-w*.28,y+1.97,d*.21,.91,.22,.92,timber);
@@ -140,43 +195,90 @@ function dome(k,x,y,z){
   k.box(x,y+4.31,z,.23,1.44,.23,gilt);
 }
 
-// Terraced plans are in metres. Each property has its own footprint, height,
-// frontage and roof. Keep the orchard terrace free on the approach side.
-const plans=[
-  [[-3,-2,6,6,4,1],[3.2,-2,6,6,2,0],[1.6,3.6,5.6,5,3,3]],
-  [[1,-2.6,7.4,6,5,0],[-3.1,3.4,5.1,5.7,2,2],[3.1,3.5,6.2,5.8,3,1]],
-  [[-2.5,-2.2,6,6,3,3],[3.4,-2.4,5.6,6,4,2],[.6,3.4,7.1,5,2,1]],
-  [[-1.5,-2.6,8,5.8,3,2],[-3.1,3.2,5.5,5.5,2,3],[3,3.6,5.9,6,4,0]],
-  [[2.5,-2,6,6,6,1],[-3.6,-2.1,5.8,6,3,2],[2.6,3.9,5.6,5.5,2,0]],
-  [[-2.7,-2,5.5,6,2,0],[3.5,-1.7,6.2,6.5,3,3],[-2.45,3.95,5.5,5.4,4,1]]
+// From the quay to the skyline: two shop plots, a side stair, the
+// shoulders of the hill and three ridge plots. Each row records the
+// storeys of one skyline. Zero denotes an open belvedere.
+const profiles=[
+  [2,3,2,4,3,5,2,3,2], // orchard rising to the left
+  [3,2,3,2,4,3,5,2,3], // radio station
+  [2,2,3,3,2,2,3,4,3], // copper observatory
+  [2,3,2,3,5,2,3,4,2], // hanging gardens
+  [3,2,4,2,3,6,2,2,3], // campanile
+  [2,2,2,4,2,3,4,2,4]  // twin market towers
 ];
-function island(k,id,far){
-  shelf(k,9,id,far);
-  const plan=plans[id];
-  plan.forEach(([x,z,w,d,n,s],i)=>k.at(transform(x,0,z),()=>residence(k,w,d,n,s+id*4,far,i===2?2:i===0?1:0,(id===3||id===1)&&i===1)));
-  if(id===0 || id===4) tree(k,-4.1,0,3.6,id===0?18:15,id===4,far);
-  else if(id===5) tree(k,4.8,0,4.3,17,false,far);
-  else if(id===2) tree(k,-5.9,0,3.86,16,true,far);
-  if(id===1) mast(k,1,18.7,-2.6);
-  if(id===2) dome(k,3.4,15.1,-2.4);
-  for(let i=0;i<(id===3?7:4);i++){
-    const h=id===3?6+(i*7)%9:5.5;
-    k.at(transform(0,0,0,(i-1)*.43-.28),()=>card(k,0,-h+.65,8.82,4.85,h,vine));
-  }
-  if(!far){
-    // Linen between the upper levels of two houses.
-    const a=plan[0],b=plan[1],y=Math.min(a[4],b[4])*3.62-.72;
-    for(const end of [a,b]) k.box(end[0],y,end[1]+end[3]/2+.69,.09,.08,1.4,iron);
-    for(let i=0;i<7;i++){
-      const x=a[0]+(b[0]-a[0])*i/7,z=a[1]+a[3]/2+1.3+(b[1]-a[1]+(b[3]-a[3])/2)*i/7;
-      const X=x+(b[0]-a[0])/7,Z=z+(b[1]-a[1]+(b[3]-a[3])/2)/7,Y=y-.69*Math.sin(i*.449),H=y-.69*Math.sin((i+1)*.449);
-      k.quad([x,Y,z],[X,H,Z],[X,H+.052,Z],[x,Y+.052,z],iron);
-      if(i%3!==0) k.quad([x,Y-1.21,z+.32],[X-.1,H-1.16,Z+.41],[X-.1,H,Z],[x,Y,z],stucco,[[1,.55,.45],[1,1,1],[.44,.7,1]][i%3]);
+const plots=[
+  [-4.9,8.1,5.2,4.82,0], [2.5,8.45,6.94,5.42,1],
+  [-8.8,1.94,4.81,5.54,1], [-2.86,1.65,5.61,6.36,3],
+  [3.65,1.69,6.18,6.37,4], [-5.62,-5.47,5.85,6.24,5],
+  [.63,-6.29,5.81,7.28,6], [6.78,-5.12,5.39,5.16,4],
+  [9.32,2.71,4.16,5.49,2]
+];
+function clothes(k,x,y,z,X,Y,Z){
+  const at=(i,h=0,d=0)=>{
+    const t=i/10;
+    return [x+(X-x)*t,y+(Y-y)*t-4*t*(1-t)*1.26-h,z+(Z-z)*t+d];
+  };
+  for(let i=0;i<10;i++){
+    k.quad(at(i),at(i+1),at(i+1,-.075),at(i,-.075),iron);
+    if(i>0&&i<9&&i!==5){
+      const h=i%3===0?1.1:1.84;
+      k.quad(at(i,h,.52),at(i+.89,h-.11,.39),at(i+.89),at(i),stucco,
+        [[.51,.73,1],[1,.53,.61],[1,.91,.66],[1,1,1]][i%4]);
     }
   }
 }
+function stairs(k){
+  for(let j=0;j<14;j++){
+    const y=j*.224,z=3.6-j*.43;
+    k.quad([-.82,y,z],[.82,y,z],[.82,y+.224,z],[-.82,y+.224,z],stone);
+    k.quad([-.82,y+.224,z],[.82,y+.224,z],[.82,y+.224,z-.43],[-.82,y+.224,z-.43],stucco);
+  }
+  for(const x of [-.82,.82]){
+    k.quad([x,0,3.6],[x,0,-2.42],[x,3.13,-2.42],[x,.21,3.6],stone);
+    k.quad([x,.2,3.6],[x,3.13,-2.42],[x,4.1,-2.42],[x,1.17,3.6],rail);
+  }
+}
+function island(k,id,far,light){
+  shelf(k,id,far,light);
+  const heights=profiles[id];
+  for(let i=0;i<plots.length;i++){
+    const [x,z,w,d,level]=plots[i];
+    const h=heights[i], y=level*(id===4?1.43:id===1?1.92:1.67);
+    const rich=!far && (i===0||i===1||i===2||(!light && (i===4||i===5)));
+    const garden=i===(id===3||id===0||id===5?2:0);
+    const style=i===1?[0,2,1,3,0,1][id]:(id*3+i*5)%12;
+    k.at(transform(x,0,z),()=>{
+      if(y>0){
+        k.box(0,y*.5,0,w+.08,y,d+.08,stone,shade);
+        if(!far && y>3.5)card(k,0,.11,d*.5+.056,w,Math.min(y,4.44),[0,1]);
+      }
+      k.at(transform(0,y,0),()=>residence(k,w,d,h,style,!rich,i===1?2:i===2?1:0,garden,(i+id)%2===0));
+      if(id===1&&i===6)mast(k,0,y+h*3.62+.55,0);
+      if(id===2&&i===7)dome(k,0,y+h*3.62+.56,0);
+    });
+  }
+  if(!far){
+    k.at(transform(-1.89,0,8.14).scale(new THREE.Vector3(.75,1,1)),stairs);
+    k.box(-7.51,6.86,10.56,.12,.5,.52,iron);
+    k.box(5.94,6.8,11.18,.12,.54,.53,iron);
+    clothes(k,-7.52,6.98,10.66,5.94,6.8,11.28);
+    if(!light) clothes(k,-11.3,6.8,4.61,-8.64,11.42,-5.45);
+    for(const s of [-1,1]){
+      k.box(s*6.32,1.07,10.61,.16,2.22,.16,iron);
+      card(k,s*6.32,.28,10.75,2.61,1.91,box);
+    }
+  }
+  if(id===3||id===4||id===1)tree(k,-9.5,0,-3.19,16.72,id!==4,far);
+  if(!far && (id===0 || id===5)){
+    const h=heights[2]*3.62+1.67;
+    // A lateral bough extends from the terrace tree above the flight lane.
+    k.at(transform(-9.05,h+4.2,2.8,.18),()=>{
+      k.quad([-9.25,1,0],[0,0,0],[0,7,0],[-9.25,8,0],[4,0,2,2],ivory,{rep:[0,.28,.58,1]});
+    });
+  }
+}
 function link(k,length,red){
-  const rise=x=>Math.sin(Math.PI*x/length)*(red?3.8:1.55);
+  const rise=x=>Math.sin(Math.PI*x/length)*(red?6.18:1.55);
   const soffit=x=>red?rise(x)-.7:rise(x)-1.22-6*(1-Math.sqrt(Math.max(0,1-((x%(length/3))/(length/6)-1)**2)));
   for(let i=0;i<24;i++){
     const x=i*length/24,X=x+length/24,a=rise(x),b=rise(X),t=red?[3,2]:stone;
@@ -202,13 +304,62 @@ function link(k,length,red){
     ring(k,x,rise(x)-6.9,0,1.54,6.1,.08,stone,shade);
   }
 }
-export function neighbourhood(id,detail,far,linked){
+// A continuous 72 m inhabited quay. Local +Z faces the passing pilot.
+function promenade(k,light){
+  const heights=[2,4,3,2,3,5,3,2,4,3];
+  for(let i=0;i<10;i++){
+    const x=i*7.2;
+    k.at(transform(x,0,0),()=>{
+      k.box(0,-.42,0,7.2,.84,12.8,stone);
+      k.at(transform(0,-.59,6.35),()=>gallery(k,7.2,light));
+      keel(k,3.6,-.9,-.64,5.38,19+(i%3)*5,-2,light);
+      keel(k,3.6,5.47,-.61,1.49,9+i%4,0,true);
+      card(k,0,0,6.34,7.2,1.1,rail);
+      card(k,2.9,-4.28,6.48,3.82,5.41,vine);
+      if(i===2||i===7){
+        tree(k,0,0,2.8,22,i===7,false);
+        k.at(transform(0,0,-4),()=>residence(k,5.6,4,2,i,true,0,false));
+      }else{
+        k.at(transform(0,0,i%2?-1.39:-.3),()=>residence(k,6.22,7.53,heights[i],i,light&&i%3!==0,i===3||i===8?2:0,false,i%2));
+      }
+    });
+  }
+  // Finish the first arch and return the parapet around both landings.
+  keel(k,-3.6,5.47,-.61,1.49,12,0,true);
+  keel(k,-2.08,-.62,-.64,4.57,15,1.73,light);
+  for(const x of [-3.54,68.34]){
+    k.quad([x,0,6.34],[x,0,-6.34],[x,1.1,-6.34],[x,1.1,6.34],rail);
+    k.box(x,.6,6.31,.17,1.2,.18,iron);
+    k.box(x,1.36,6.31,.31,.44,.31,[7,4],[1,.47,.08]);
+  }
+  clothes(k,10.17,8.62,3.42,19.45,6.6,3.56);
+  clothes(k,45.41,9.33,4.18,54.65,7.36,3.58);
+}
+export function neighbourhood(id,detail,far,linked,cache){
+  function town(variant,distant){
+    const key=variant+(distant?6:0);
+    if(!cache[key]){
+      const shell=new Masonry();
+      island(shell,variant,distant,detail<1);
+      cache[key]=shell;
+    }
+    return cache[key];
+  }
   const k=new Masonry();
-  island(k,id,far);
+  if(id===6){promenade(k,detail<1);return k.geometry();}
+  if(!linked) return town(id,far).geometry();
+  k.append(town(id,far));
   if(linked){
     const l=id%2?29:43;
-    k.at(transform(7.35,-.09,0),()=>link(k,l,id%2));
-    k.at(transform(l+14.7,0,0,Math.PI),()=>island(k,(id+3)%6,far || detail<1));
+    const landing=id%2?6.53:-.09;
+    k.at(transform(12.46,landing,0),()=>link(k,l,id%2));
+    if(id%2)for(const x of [12.34,l+12.58]){
+      k.box(x,3.21,0,1.47,6.42,2.45,stone);
+      k.box(x,6.32,0,2.2,.4,3.35,stucco);
+      card(k,x,.15,1.27,1.43,4.9,[0,1]);
+      card(k,x,4.79,1.72,2.62,2.3,vine);
+    }
+    k.append(town((id+3)%6,true),l+24.92);
   }
   return k.geometry();
 }

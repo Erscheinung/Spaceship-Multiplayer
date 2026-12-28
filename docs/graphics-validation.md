@@ -1,3 +1,5 @@
+> Historical record of the Afterlight city, replaced by the worlds in [art-direction.md](art-direction.md). Its `benchmark-graphics.mjs` script was replaced by `benchmark-flight.mjs`.
+
 # Local graphics validation — November 7, 2026
 
 The graphics were implemented in the primary session after Luna's read-only renderer/reference scope and Astra Medium's bounded visual architecture plan. Astra reviewed the implementation and captures; the primary corrected the buried storefront panes, filtered distant pattern contrast, softened celestial-light handoff and replaced the moon's crosshatching with broad crater shapes.

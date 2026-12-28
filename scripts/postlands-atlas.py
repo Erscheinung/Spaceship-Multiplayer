@@ -63,6 +63,20 @@ for j in range(16):
             pen.rectangle(rect, fill=('#ffa03b' if i%3 else '#ffcc66') if j!=5 else '#ea8234')
         if j == 2: pen.pieslice((95,58,209,158),180,360,'#ffac45')
         glow = Image.blend(glow,glow.filter(ImageFilter.GaussianBlur(13)),.24)
+        # The arcade and cafe lamps cast a small, local pool of amber light.
+        # Keep this in the emissive mask so the painted wall remains unchanged
+        # in daylight and the same shared material handles both shop fronts.
+        if j in (4, 5):
+            pool = Image.new('RGB', img.size)
+            pool_pen = ImageDraw.Draw(pool)
+            if j == 4:
+                pool_pen.ellipse((111, 49, 201, 153), fill='#ff8b30')
+                pool_pen.ellipse((139, 68, 174, 119), fill='#ffd06a')
+            else:
+                pool_pen.ellipse((128, 58, 231, 172), fill='#ff8530')
+                pool_pen.ellipse((150, 79, 207, 144), fill='#ffc566')
+            pool = pool.filter(ImageFilter.GaussianBlur(24))
+            glow = Image.blend(glow, pool, .46)
     if j>=12:
         a = np.asarray(img.convert('RGB')).astype(float)
         a[:21]=a[-21:]=a[:,:21]=a[:,-21:]=0
@@ -102,10 +116,28 @@ for x,stops in [(6,['#5d3427','#f7b84a','#fff5ab','#db9138','#ae6639','#ffe585',
 # Course inlay and a rose petal.
 put(6,7,Image.new('RGB',(2,2),'#79eaff'))
 put(6,7,Image.new('RGB',(2,2),'#31dbff'),target=lights)
-petal=Image.new('RGBA',(160,160))
-p=ImageDraw.Draw(petal)
-p.ellipse((20,8,138,152),'#ffacc6')
-p.ellipse((28,10,90,140),'#ffe3ee')
-put(7,7,petal)
+# The last atlas cell is a fifth pictogram sign. It is deliberately painted
+# here instead of imported as a separate sprite so every facade stays on the
+# one shared atlas material.
+ice=Image.new('RGB',(160,160),'#16172c')
+ip=ImageDraw.Draw(ice)
+ip.rounded_rectangle((5,5,155,155),radius=15,fill='#1b203f',outline='#ca8e45',width=5)
+ip.rounded_rectangle((10,10,150,150),radius=11,outline='#f4c36b',width=2)
+ip.ellipse((27,27,133,133),fill='#26204a')
+for width,colour in [(15,'#a72558'),(8,'#ff5f96'),(3,'#ffd0df')]:
+    ip.line([(51,82),(70,95),(92,95),(111,82)],fill=colour,width=width,joint='curve')
+    ip.line([(51,82),(57,52),(77,35),(98,52),(111,82)],fill=colour,width=width,joint='curve')
+    ip.line([(57,52),(77,35),(98,52)],fill=colour,width=width,joint='curve')
+    ip.line([(51,82),(111,82)],fill=colour,width=width)
+ip.polygon([(69,99),(91,99),(84,129),(76,129)],fill='#f4b249')
+ip.line([(69,99),(76,129),(84,129),(91,99)],fill='#fff0b5',width=3)
+ip.ellipse((69,126,91,142),fill='#f3a342')
+ice_glow=Image.new('RGB',(160,160))
+gp=ImageDraw.Draw(ice_glow)
+gp.ellipse((42,25,119,112),fill='#f33e88')
+gp.polygon([(67,97),(93,97),(84,136),(76,136)],fill='#ffb341')
+ice_glow=ice_glow.filter(ImageFilter.GaussianBlur(11))
+put(7,7,ice)
+put(7,7,ice_glow,target=lights)
 atlas.save(out/'postlands.webp', quality=92, method=6)
 lights.resize((640,640),Image.Resampling.LANCZOS).save(out/'postlands-lights.webp',quality=95,method=6)

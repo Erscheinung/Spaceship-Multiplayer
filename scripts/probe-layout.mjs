@@ -1,5 +1,5 @@
 import {chromium} from '@playwright/test';
-const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=metal']});
+const browser=await chromium.launch({ executablePath: process.env.LAB_CHROMIUM || undefined,headless:true,args:['--enable-webgl','--use-angle=metal']});
 try{
  const page=await browser.newPage({viewport:{width:393,height:705},hasTouch:true,isMobile:true});
  await page.goto(process.env.GRAPHICS_URL || 'http://127.0.0.1:5189');await page.waitForFunction(()=>!document.querySelector('button.practice')?.disabled);await page.locator('button.practice').click();

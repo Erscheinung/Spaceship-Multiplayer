@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Masonry } from './masonry.js';
-import { card, ring, transform, roof } from './islands.js';
+import { card, ring, transform, roof, pilaster } from './islands.js';
 
 const stone=[3,1],plaster=[2,1],walnut=[2,2],iron=[7,6],gold=[6,6],red=[3,2],
   glow=[7,4],flowers=[6,2,2,2],wisteria=[4,2,2,2],rail=[6,5],cream=[1,1,1],
@@ -55,7 +55,7 @@ function house(k,cherry){
         for(const s of [-1,1])card(k,s*span*.25,y,0,span*.5,step,s===1 && i===2 && cherry?[2,0]:t);
       }
       // Slender pale stone quoins and projecting ironwork break the silhouette.
-      for(const s of [-1,1]) card(k,s*(span/2-.12),y,.027,.24,step,stone);
+      for(const s of [-1,1]) pilaster(k,s*(span/2-.12),y,.027,.24,step);
       if(i>0 && (i+face)%2===1){
         const x=face%2?-.18*span:0, width=face%2?span*.58:span*.94;
         k.box(x,y+.17,.23,width,.22,.55,stone);
